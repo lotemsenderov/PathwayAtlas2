@@ -1,0 +1,263 @@
+cancer,pathway_cat,n_genes,status
+UCEC,TGFB signaling,1,Recalled
+PANCAN,TGFB signaling,5,Recalled
+COADREAD,TGFB signaling,3,Recalled
+LIHC,TGFB signaling,1,Not in analysis
+HNSC,Chromatin other,1,Recalled
+PANCAN,Chromatin other,12,Recalled
+BRCA,PI3K signaling,4,Recalled
+CESC,PI3K signaling,4,Not in analysis
+PANCAN,PI3K signaling,9,Recalled
+PRAD,PI3K signaling,3,Not in analysis
+THCA,PI3K signaling,1,Not in analysis
+UCEC,PI3K signaling,7,Recalled
+COADREAD,Wnt/B-catenin signaling,4,Recalled
+PANCAN,Wnt/B-catenin signaling,7,Recalled
+PRAD,Wnt/B-catenin signaling,2,Not in analysis
+STAD,Wnt/B-catenin signaling,3,Recalled
+BLCA,Chromatin SWI/SNF complex,1,Recalled
+BRCA,Chromatin SWI/SNF complex,1,Recalled
+CESC,Chromatin SWI/SNF complex,1,Not in analysis
+CHOL,Chromatin SWI/SNF complex,2,Not in analysis
+COADREAD,Chromatin SWI/SNF complex,1,Recalled
+ESCA,Chromatin SWI/SNF complex,1,Not in analysis
+LGG,Chromatin SWI/SNF complex,4,Not in analysis
+LIHC,Chromatin SWI/SNF complex,4,Not in analysis
+LUAD,Chromatin SWI/SNF complex,2,Recalled
+LUSC,Chromatin SWI/SNF complex,1,Recalled
+PAAD,Chromatin SWI/SNF complex,1,Not in analysis
+PANCAN,Chromatin SWI/SNF complex,7,Recalled
+STAD,Chromatin SWI/SNF complex,2,Recalled
+UCEC,Chromatin SWI/SNF complex,2,Recalled
+UCS,Chromatin SWI/SNF complex,1,Not in analysis
+HNSC,Chromatin SWI/SNF complex,1,Recalled
+SKCM,Chromatin SWI/SNF complex,2,Recalled
+UCEC,Chromatin histone modifiers,6,Recalled
+LAML,Chromatin other,2,Not in analysis
+BLCA,Chromatin other,1,Recalled
+UCEC,Chromatin other,5,Recalled
+BLCA,Genome integrity,4,Recalled
+KIRC,Genome integrity,2,Not in analysis
+LUAD,Genome integrity,2,Recalled
+PANCAN,Genome integrity,9,Recalled
+UCEC,Genome integrity,6,Recalled
+ACC,Chromatin SWI/SNF complex,1,Not in analysis
+GBM,Chromatin SWI/SNF complex,1,Not in analysis
+SARC,Chromatin SWI/SNF complex,1,Not in analysis
+PANCAN,Protein homeostasis/ubiquitination,10,Recalled
+LIHC,Wnt/B-catenin signaling,2,Not in analysis
+DLBC,Immune signaling,4,Not in analysis
+PANCAN,Immune signaling,7,Recalled
+CHOL,Protein homeostasis/ubiquitination,1,Not in analysis
+KIRC,Protein homeostasis/ubiquitination,3,Not in analysis
+KIRP,Protein homeostasis/ubiquitination,2,Not in analysis
+LIHC,Protein homeostasis/ubiquitination,2,Not in analysis
+MESO,Protein homeostasis/ubiquitination,1,Not in analysis
+UVM,Protein homeostasis/ubiquitination,2,Not in analysis
+UCS,Apoptosis,1,Not in analysis
+STAD,Chromatin other,1,Recalled
+COADREAD,MAPK signaling,3,Recalled
+GBM,MAPK signaling,2,Not in analysis
+LUAD,MAPK signaling,3,Recalled
+PANCAN,MAPK signaling,6,Recalled
+PRAD,MAPK signaling,2,Not in analysis
+SKCM,MAPK signaling,6,Recalled
+THCA,MAPK signaling,4,Not in analysis
+BRCA,Genome integrity,2,Recalled
+OV,Genome integrity,2,Not in analysis
+DLBC,Cell cycle,1,Not in analysis
+DLBC,NFKB signaling,2,Not in analysis
+BRCA,Apoptosis,1,Recalled
+CESC,Apoptosis,1,Not in analysis
+HNSC,Apoptosis,1,Recalled
+PANCAN,Apoptosis,2,Recalled
+STAD,Apoptosis,1,Recalled
+PANCAN,Cell cycle,7,Recalled
+UCEC,Cell cycle,2,Recalled
+OV,Cell cycle,2,Not in analysis
+SKCM,Cell cycle,3,Recalled
+BLCA,Cell cycle,3,Recalled
+LIHC,Cell cycle,3,Not in analysis
+BRCA,Cell cycle,2,Recalled
+ESCA,Cell cycle,1,Not in analysis
+HNSC,Cell cycle,2,Recalled
+LUAD,Cell cycle,2,Recalled
+LUSC,Cell cycle,2,Recalled
+PAAD,Cell cycle,1,Not in analysis
+STAD,Cell cycle,1,Recalled
+BRCA,Chromatin other,2,Recalled
+UCS,Chromatin other,1,Not in analysis
+BLCA,Chromatin histone modifiers,5,Recalled
+PANCAN,Chromatin histone modifiers,11,Recalled
+ACC,Wnt/B-catenin signaling,1,Not in analysis
+BLCA,Wnt/B-catenin signaling,1,Not in analysis
+LUAD,Wnt/B-catenin signaling,1,Recalled
+SKCM,Wnt/B-catenin signaling,1,Recalled
+UCEC,Wnt/B-catenin signaling,2,Recalled
+BLCA,Protein homeostasis/ubiquitination,2,Missed
+HNSC,Protein homeostasis/ubiquitination,4,Recalled
+LUSC,Protein homeostasis/ubiquitination,2,Recalled
+SKCM,TGFB signaling,1,Missed
+PANCAN,Splicing,5,Recalled
+PANCAN,RNA abundance,7,Recalled
+SKCM,RNA abundance,2,Recalled
+LIHC,RNA abundance,3,Not in analysis
+UCEC,RNA abundance,2,Recalled
+LAML,Epigenetics DNA modifiers,1,Not in analysis
+PANCAN,Epigenetics DNA modifiers,1,Recalled
+THCA,Epigenetics DNA modifiers,1,Not in analysis
+PAAD,Protein homeostasis/ubiquitination,1,Not in analysis
+GBM,RTK signaling,2,Not in analysis
+LGG,RTK signaling,2,Not in analysis
+LUAD,RTK signaling,3,Recalled
+PANCAN,RTK signaling,9,Recalled
+THCA,Protein homeostasis/ubiquitination,1,Not in analysis
+CESC,Chromatin histone modifiers,3,Not in analysis
+HNSC,Chromatin histone modifiers,3,Recalled
+LUSC,Chromatin histone modifiers,2,Recalled
+CHOL,RTK signaling,1,Not in analysis
+HNSC,RTK signaling,3,Recalled
+BLCA,RTK signaling,3,Recalled
+BRCA,RTK signaling,1,Found (benign)
+CESC,RTK signaling,2,Recalled
+ESCA,RTK signaling,1,Not in analysis
+STAD,RTK signaling,3,Recalled
+UCEC,RTK signaling,3,Recalled
+STAD,RNA abundance,1,Recalled
+BRCA,Protein homeostasis/ubiquitination,1,Recalled
+CESC,Protein homeostasis/ubiquitination,1,Not in analysis
+COADREAD,Protein homeostasis/ubiquitination,1,Recalled
+ESCA,Protein homeostasis/ubiquitination,1,Not in analysis
+STAD,Protein homeostasis/ubiquitination,1,Missed
+UCEC,Protein homeostasis/ubiquitination,2,Recalled
+UCS,Protein homeostasis/ubiquitination,1,Not in analysis
+LUSC,RTK signaling,2,Recalled
+LAML,RTK signaling,2,Not in analysis
+DLBC,Chromatin other,1,Not in analysis
+LIHC,Chromatin other,1,Not in analysis
+HNSC,Immune signaling,2,Recalled
+LUSC,Immune signaling,1,Recalled
+CESC,Immune signaling,1,Not in analysis
+BLCA,MAPK signaling,3,Recalled
+HNSC,MAPK signaling,1,Recalled
+LUSC,MAPK signaling,2,Recalled
+THYM,MAPK signaling,2,Not in analysis
+CHOL,Metabolism,1,Not in analysis
+GBM,Metabolism,1,Not in analysis
+LAML,Metabolism,2,Not in analysis
+LGG,Metabolism,2,Not in analysis
+LIHC,Metabolism,1,Not in analysis
+PANCAN,Metabolism,2,Not in analysis
+PRAD,Metabolism,1,Not in analysis
+SKCM,Metabolism,1,Not in analysis
+LIHC,Immune signaling,1,Not in analysis
+KIRC,Chromatin histone modifiers,1,Not in analysis
+BLCA,Histone modification,1,Recalled
+HNSC,Histone modification,1,Recalled
+KIRP,Histone modification,2,Not in analysis
+LUSC,Histone modification,1,Recalled
+PAAD,Histone modification,1,Not in analysis
+PANCAN,Histone modification,2,Recalled
+PRAD,Histone modification,1,Not in analysis
+SKCM,RTK signaling,1,Recalled
+TGCT,RTK signaling,1,Not in analysis
+BRCA,Chromatin histone modifiers,2,Recalled
+DLBC,Chromatin histone modifiers,1,Not in analysis
+ESCA,Chromatin histone modifiers,2,Not in analysis
+PRAD,Chromatin histone modifiers,2,Not in analysis
+BRCA,MAPK signaling,2,Recalled
+CESC,MAPK signaling,1,Not in analysis
+KIRP,MAPK signaling,1,Not in analysis
+LAML,MAPK signaling,1,Not in analysis
+LIHC,MAPK signaling,3,Not in analysis
+OV,MAPK signaling,3,Not in analysis
+PAAD,MAPK signaling,1,Not in analysis
+STAD,MAPK signaling,1,Recalled
+TGCT,MAPK signaling,2,Not in analysis
+UCEC,MAPK signaling,3,Recalled
+UCS,MAPK signaling,2,Not in analysis
+HNSC,PI3K signaling,3,Recalled
+ACC,Chromatin histone modifiers,1,Not in analysis
+KIRP,RTK signaling,1,Not in analysis
+KIRC,PI3K signaling,3,Not in analysis
+LGG,MAPK signaling,2,Not in analysis
+LGG,Chromatin other,1,Not in analysis
+CESC,NOTCH signaling,1,Not in analysis
+ESCA,NOTCH signaling,1,Not in analysis
+HNSC,NOTCH signaling,1,Recalled
+LGG,NOTCH signaling,1,Not in analysis
+LUSC,NOTCH signaling,1,Recalled
+PANCAN,NOTCH signaling,1,Recalled
+THCA,RNA abundance,1,Not in analysis
+KIRC,Chromatin SWI/SNF complex,1,Not in analysis
+COADREAD,RNA abundance,2,Missed
+BLCA,PI3K signaling,2,Recalled
+COADREAD,PI3K signaling,2,Recalled
+ESCA,PI3K signaling,1,Not in analysis
+GBM,PI3K signaling,3,Recalled
+KIRP,PI3K signaling,1,Not in analysis
+LGG,PI3K signaling,3,Not in analysis
+LIHC,PI3K signaling,1,Not in analysis
+LUAD,PI3K signaling,1,Recalled
+LUSC,PI3K signaling,2,Recalled
+STAD,PI3K signaling,2,Recalled
+TGCT,PI3K signaling,1,Not in analysis
+UCS,PI3K signaling,4,Not in analysis
+THCA,Genome integrity,1,Not in analysis
+SKCM,Histone modification,1,Recalled
+ESCA,Wnt/B-catenin signaling,1,Not in analysis
+KICH,PI3K signaling,1,Not in analysis
+SKCM,PI3K signaling,1,Recalled
+TGCT,Immune signaling,1,Not in analysis
+CESC,Cell cycle,1,Not in analysis
+GBM,Cell cycle,1,Not in analysis
+SARC,Cell cycle,1,Not in analysis
+UCS,Cell cycle,1,Not in analysis
+BLCA,RNA abundance,2,Missed
+LUAD,RNA abundance,1,Missed
+UCS,Genome integrity,2,Not in analysis
+PAAD,Wnt/B-catenin signaling,1,Not in analysis
+KIRC,Histone modification,1,Not in analysis
+LGG,Histone modification,1,Not in analysis
+LUAD,Histone modification,1,Recalled
+MESO,Histone modification,1,Not in analysis
+BLCA,Splicing,2,Not in analysis
+BRCA,Splicing,1,Not in analysis
+LAML,Splicing,2,Not in analysis
+UVM,Splicing,2,Not in analysis
+STAD,TGFB signaling,2,Recalled
+CESC,TGFB signaling,2,Not in analysis
+ESCA,TGFB signaling,1,Not in analysis
+PAAD,TGFB signaling,2,Not in analysis
+KIRP,Chromatin SWI/SNF complex,1,Not in analysis
+LAML,Genome integrity,2,Not in analysis
+PRAD,Protein homeostasis/ubiquitination,1,Not in analysis
+GBM,Genome integrity,2,Not in analysis
+CESC,TOR signaling,1,Not in analysis
+LUAD,TOR signaling,1,Recalled
+PANCAN,TOR signaling,2,Recalled
+HNSC,TGFB signaling,1,Recalled
+DLBC,Protein homeostasis/ubiquitination,1,Not in analysis
+ACC,Genome integrity,1,Not in analysis
+CESC,Genome integrity,1,Not in analysis
+COADREAD,Genome integrity,1,Recalled
+DLBC,Genome integrity,1,Not in analysis
+ESCA,Genome integrity,1,Not in analysis
+HNSC,Genome integrity,1,Recalled
+KICH,Genome integrity,1,Not in analysis
+LGG,Genome integrity,1,Not in analysis
+LIHC,Genome integrity,1,Not in analysis
+LUSC,Genome integrity,1,Recalled
+MESO,Genome integrity,1,Not in analysis
+PAAD,Genome integrity,1,Not in analysis
+PRAD,Genome integrity,1,Not in analysis
+SARC,Genome integrity,1,Not in analysis
+SKCM,Genome integrity,1,Recalled
+STAD,Genome integrity,1,Recalled
+THYM,Genome integrity,1,Not in analysis
+BLCA,TOR signaling,1,Missed
+LIHC,TOR signaling,1,Not in analysis
+LUAD,Splicing,1,Not in analysis
+PAAD,Splicing,1,Not in analysis
+UCEC,Splicing,1,Recalled
+LIHC,Chromatin histone modifiers,1,Not in analysis

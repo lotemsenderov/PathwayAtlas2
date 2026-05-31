@@ -1,0 +1,22 @@
+pathway_cat,n_total,n_recalled,n_benign,n_missed,n_absent,n_denom,recall_frac
+Apoptosis,6,4,0,0,2,4,1.0
+Cell cycle,18,9,0,0,9,9,1.0
+Chromatin SWI/SNF complex,22,10,0,0,12,10,1.0
+Chromatin histone modifiers,13,6,0,0,7,6,1.0
+Chromatin other,11,6,0,0,5,6,1.0
+Epigenetics DNA modifiers,3,1,0,0,2,1,1.0
+Genome integrity,28,10,0,0,18,10,1.0
+Histone modification,12,6,0,0,6,6,1.0
+Immune signaling,7,3,0,0,4,3,1.0
+MAPK signaling,23,10,0,0,13,10,1.0
+NOTCH signaling,6,3,0,0,3,3,1.0
+Splicing,8,2,0,0,6,2,1.0
+PI3K signaling,22,11,0,0,11,11,1.0
+Wnt/B-catenin signaling,12,6,0,0,6,6,1.0
+RTK signaling,17,9,1,0,7,10,0.9
+TGFB signaling,10,5,0,1,4,6,0.8333333333333334
+Protein homeostasis/ubiquitination,21,6,0,2,13,8,0.75
+TOR signaling,5,2,0,1,2,3,0.6666666666666666
+RNA abundance,9,4,0,3,2,7,0.5714285714285714
+NFKB signaling,1,0,0,0,1,0,0.0
+Metabolism,8,0,0,0,8,0,0.0
