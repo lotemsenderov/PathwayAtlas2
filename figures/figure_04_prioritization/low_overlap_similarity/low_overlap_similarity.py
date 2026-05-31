@@ -25,7 +25,7 @@ sys.path.insert(0, str(PROJECT_ROOT))
 sys.path.insert(0, str(PROJECT_ROOT / "figures" / "figure_03_validation" / "consensus"))
 
 from definitions import (
-    PLOTS_P, FIGURES_P,
+    FIGURES_P,
     FILTERED_KEGG_PATHWAY_METADATA_FILE, KEGG_PATHWAY_METADATA_FILE,
     COLOR_MAP, set_paper_palette,
 )
@@ -34,7 +34,7 @@ from mappings import s2_pathway_to_hsa
 set_paper_palette()
 
 # ── Config ────────────────────────────────────────────────────────────────────
-MATRIX_DIR  = Path(PLOTS_P) / "p12B_pathway_effect_vs_similarity"
+MATRIX_DIR  = Path(FIGURES_P) / "figure_04_prioritization" / "effect_vs_similarity"
 OUT_DIR     = Path(FIGURES_P) / "figure_04_prioritization" / "low_overlap_similarity"
 TOP_N_COLS  = 50     # non-Bailey columns to display (top by max contrast row-wise)
 MIN_CONTRAST = -1.0  # no floor filter, show full range
@@ -72,7 +72,7 @@ def load_matrices() -> tuple[pd.DataFrame, pd.DataFrame]:
     if not sim_path.exists() or not ovl_path.exists():
         raise FileNotFoundError(
             f"Precomputed matrices not found in {MATRIX_DIR}. "
-            "Run plots/p12B_pathway_effect_vs_similarity.py first."
+            "Run figures/figure_04_prioritization/effect_vs_similarity/effect_vs_similarity.py first."
         )
     sim = pd.read_csv(sim_path, index_col=0)
     ovl = pd.read_csv(ovl_path, index_col=0)
