@@ -29,7 +29,7 @@ from definitions import (
     FILTERED_KEGG_PATHWAY_METADATA_FILE, KEGG_PATHWAY_METADATA_FILE,
     COLOR_MAP, set_paper_palette,
 )
-from mappings import s2_pathway_to_hsa
+from mappings import pathway_name_to_hsa_ids
 
 set_paper_palette()
 
@@ -115,7 +115,7 @@ def main() -> None:
     # ── Split Bailey vs non-Bailey ────────────────────────────────────────────
     bailey_ids = {
         hid
-        for hids in s2_pathway_to_hsa.values()
+        for hids in pathway_name_to_hsa_ids.values()
         if hids
         for hid in hids
     }

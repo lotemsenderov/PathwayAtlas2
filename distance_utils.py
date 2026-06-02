@@ -50,6 +50,50 @@ def get_delta_means(hist_bg: np.ndarray, hist_cancer: np.ndarray,
 
     return mean_cancer - mean_bg
 
+
+def _histogram_quantile(hist: np.ndarray, bin_edges: np.ndarray, q: float) -> float:
+    """Return an approximate quantile from a normalized histogram."""
+    total = np.sum(hist)
+    if total <= 0:
+        return np.nan
+
+    probs = hist / total
+    cdf = np.cumsum(probs)
+    idx = int(np.searchsorted(cdf, q, side='left'))
+    idx = min(max(idx, 0), len(probs) - 1)
+
+    lower_cdf = cdf[idx - 1] if idx > 0 else 0.0
+    bin_mass = probs[idx]
+    lower_edge = bin_edges[idx]
+    upper_edge = bin_edges[idx + 1]
+
+    if bin_mass <= 0:
+        return float((lower_edge + upper_edge) / 2)
+
+    frac = (q - lower_cdf) / bin_mass
+    frac = float(np.clip(frac, 0.0, 1.0))
+    return float(lower_edge + frac * (upper_edge - lower_edge))
+
+
+def get_delta_median(hist_bg: np.ndarray, hist_cancer: np.ndarray,
+                    bin_edges: np.ndarray) -> float:
+    """
+    Calculates the difference between the medians of the cancer and background
+    distributions.
+
+    Returns:
+        float: median(X_cancer) - median(X_bg)
+               (+) Cancer is more pathogenic
+               (-) Cancer is more benign
+    """
+    median_bg = _histogram_quantile(hist_bg, bin_edges, 0.5)
+    median_cancer = _histogram_quantile(hist_cancer, bin_edges, 0.5)
+
+    if np.isnan(median_bg) or np.isnan(median_cancer):
+        return np.nan
+
+    return median_cancer - median_bg
+
 def read_scores_file(pathway_id: str, bins=NUMBER_OF_BINS):
     p_id = pathway_id.replace(":", "_")
     file_path = os.path.join(KEGG_PATHWAY_SCORES_P, f"{p_id}.csv")

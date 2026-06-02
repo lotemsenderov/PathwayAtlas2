@@ -25,7 +25,7 @@ PROJECT_ROOT = Path(__file__).parents[3]
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from definitions import RESULTS_DISTANCES_P, FILTERED_RESULTS_DISTANCES_P, COLOR_MAP
-from mappings import s2_pathway_to_hsa, s2_cancer_to_mine
+from mappings import pathway_name_to_hsa_ids, s2_cancer_to_mine
 
 HERE   = Path(__file__).parent
 S2_CSV = HERE / "Table_S2.csv"
@@ -87,7 +87,7 @@ for run in RUNS[::-1]:
     pancan_hsa_ids: set[str] = set()
     cat_to_hsa: dict[str, list[str]] = {}
     for cat in s2_ct["Pathway"].dropna().unique():
-        hsa_list = s2_pathway_to_hsa.get(cat)
+        hsa_list = pathway_name_to_hsa_ids.get(cat)
         if hsa_list:
             cat_to_hsa[cat] = hsa_list
             pancan_hsa_ids.update(hsa_list)

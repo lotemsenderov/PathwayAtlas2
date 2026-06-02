@@ -76,7 +76,19 @@ s2_cancer_to_mine = {
 # ("Other", "Other signaling", "Transcription factor") are mapped to None
 # with a comment.
 
-s2_pathway_to_hsa = {
+# Pathway-category name → KEGG hsa ID(s).
+# This combines the Bailey et al. S2 pathway categories with the two
+# Sanchez-Vega recall pathways that we model using proxy KEGG entries.
+pathway_name_to_hsa_ids = {
+    "MYC": [
+        "hsa04218",   # Cellular senescence
+    ],
+    "NRF2": [
+        "hsa04141",   # Protein processing in endoplasmic reticulum
+    ],
+}
+
+pathway_name_to_hsa_ids.update({
 
     "Apoptosis": [
         "hsa04210",   # Apoptosis
@@ -206,4 +218,4 @@ s2_pathway_to_hsa = {
     "Wnt/B-catenin signaling": [
         "hsa04310",   # Wnt signaling pathway
     ],
-}
+})

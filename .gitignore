@@ -1,6 +1,7 @@
 data/
 plots/
-figures/
+figures/figure_03_validation/consensus/output_plots
+figures/figure_05_genes/proteins_delta_means/p9_pathway_protein_delta_means_pan_cancer
 results/
 torch_cache/
 .idea/

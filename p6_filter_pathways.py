@@ -15,7 +15,7 @@ import csv
 from kegg_api import KeggGene
 from kegg_api import KeggApi
 import sys
-from figures.consensus.mappings import s2_pathway_to_hsa
+from figures.consensus.mappings import pathway_name_to_hsa_ids
 
 
  
@@ -589,9 +589,9 @@ if __name__ == '__main__':
     consensus_pathways = set()
 
     for pathway in consensus_s2_df["Pathway"].unique():
-        if not pathway or pathway not in s2_pathway_to_hsa.keys():
+        if not pathway or pathway not in pathway_name_to_hsa_ids.keys():
             continue
-        pathway_ids = s2_pathway_to_hsa[pathway]
+        pathway_ids = pathway_name_to_hsa_ids[pathway]
         if not pathway_ids:
             continue
         consensus_pathways |= set([pid for pid in pathway_ids if pid in filtered.keys()])
