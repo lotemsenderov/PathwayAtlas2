@@ -72,11 +72,11 @@ def gene_to_sequence(gene: str, variant: str) -> (str, str):
     print(f"    No valid sequence found for gene: {gene} with variant: {variant}")
     return np.nan, np.nan
 
-def add_sequences_to_study(file: str) -> None:
+def add_sequences_to_study(file: str, output_path: str) -> None:
     """Add sequences to all genes in the tcga mutation studies in the given filename.
         @param file: path to the mutation study CSV file
+        @param output_path: path to save the updated CSV file
     """
-    output_path = pjoin(CBIO_MUTATION_STUDIES_WITH_SEQUENCES_P, os.path.basename(file))
     if os.path.exists(output_path):
         print(f"----- Sequences already added to mutations in file: {file}. Skipping... -----")
         return
@@ -106,9 +106,12 @@ if __name__ == '__main__':
         print("Usage: python -u p2_add_sequences_to_studies.py '$SLURM_ARRAY_TASK_ID'")
         sys.exit(1)
 
-    mutation_study_files = glob.glob(pjoin(CBIO_MUTATION_STUDIES, "*.csv"))
+    mutation_study_files = []
+    for institution in INSTITUTIONS:
+        dir = pjoin(CBIO_RAW_P, f'{institution}_studies')
+        mutation_study_files.extend(glob.glob(pjoin(dir, "*.csv")))
     if not mutation_study_files:
-        print(f"No cancer mutation studies CSV files found in the specified directory: {CBIO_MUTATION_STUDIES}")
+        print(f"No cancer mutation studies CSV files found in the specified directory: {dir}")
         sys.exit(1)
 
     index = int(args[0])

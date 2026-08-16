@@ -37,24 +37,28 @@ class CbioApi:
                                                                                 attributeId='CANCER_TYPE')
         return snake_format(data.result()[0].value)
 
-    def download_all_tcga_study_mutations(self):
+    def download_all_study_mutations(self, institution='tcga'):
         """
         Downloads mutations for all TCGA studies and saves them as CSV files in path defined by CBIO_MUTATION_STUDIES.
         """
         all_studies = self.api.Studies.getAllStudiesUsingGET().result()
-        tcga_studies = [study for study in all_studies if 'tcga' in study.studyId.lower()]
-        num_studies = len(tcga_studies)
+        target_studies = [study for study in all_studies if institution in study.studyId.lower()]
+        num_studies = len(target_studies)
 
-        for i, study in enumerate(tcga_studies):
+        print(f"Downloading mutations for {num_studies} studies from {institution.upper()}...")
+
+        for i, study in enumerate(target_studies):
             study_id = study.studyId
             print(f"    Downloading mutations for study: {study_id}")
 
-            mutations = self.api.mutations.getMutationsInMolecularProfileBySampleListIdUsingGET(
+            # cBioPortal's GET mutations endpoint now requires entrezGeneId server-side, so a sample-list-only
+            # query 400s. The POST .../mutations/fetch endpoint with a sampleListId body still works for this.
+            mutations = self.api.mutations.fetchMutationsInMolecularProfileUsingPOST(
                 molecularProfileId=f"{study_id}_mutations",
                 # {study_id}_mutations gives default mutations profile for study
-                sampleListId=f"{study_id}_all",  # {study_id}_all includes all samples
+                mutationFilter={"sampleListId": f"{study_id}_all"},  # {study_id}_all includes all samples
                 projection="DETAILED")  # include gene info
-            output_path = pjoin(CBIO_MUTATION_STUDIES, f"{study_id}.csv")
+            output_path = pjoin(CBIO_P, f"{institution}_studies/{study_id}.csv")
 
             if os.path.exists(output_path):
                 print(f"{study_id} mutations already downloaded ({i+1}/{num_studies}).")
@@ -62,6 +66,8 @@ class CbioApi:
                 try:
                     self.study_to_csv(mutations, str(output_path))
                     print(f"    Saved {study_id}.csv ({i+1}/{num_studies}).")
+                    # Download clinical data for the study
+                    self.fetch_clinical_data(study_id, institution)
                 except Exception as e:
                     print(f"    Skipping {study_id} due to error: {e}")
 
@@ -84,6 +90,54 @@ class CbioApi:
             df.drop_duplicates(keep='first', inplace=True, ignore_index=True, subset=MUTATION_STUDY_COLUMNS + ['PatientKey'])
         if output_path:
             df.to_csv(output_path)
+
+    def get_mutation_type_counts(self, study_id, remove_duplicates=True):
+        """
+        Fetches all mutations for a study (no mutationType filtering, unlike study_to_csv) and
+        tallies how many mutations fall into each mutationType (Missense_Mutation, Nonsense_Mutation, etc).
+        :param study_id: cBioPortal study ID
+        :param remove_duplicates: drop duplicate mutations of the same patient, same convention as study_to_csv
+        :return: pd.Series mapping mutationType -> mutation count
+        """
+        # cBioPortal's GET mutations endpoint now requires entrezGeneId server-side, so a sample-list-only
+        # query 400s. The POST .../mutations/fetch endpoint with a sampleListId body still works for this.
+        mutations = self.api.mutations.fetchMutationsInMolecularProfileUsingPOST(
+            molecularProfileId=f"{study_id}_mutations",
+            mutationFilter={"sampleListId": f"{study_id}_all"},
+            projection="DETAILED").result()
+        data = [(m.chr, m.referenceAllele, m.variantAllele, m.gene.hugoGeneSymbol, m.proteinChange,
+                 m.patientId, m.mutationType) for m in mutations]
+        df = pd.DataFrame.from_records(data, columns=DUPLICATE_EXCLUSION_COLUMNS + ['MutationType'])
+        if remove_duplicates:
+            df.drop_duplicates(keep='first', inplace=True, ignore_index=True, subset=DUPLICATE_EXCLUSION_COLUMNS)
+        return df['MutationType'].value_counts()
+
+    def download_mutation_type_counts(self, institution='tcga', force=False):
+        """
+        Downloads and caches per-mutation-type counts for all studies of the given institution.
+        Saves one CSV per study to CBIO_MUTATION_TYPE_COUNTS_P (skips studies already cached unless force=True).
+        """
+        all_studies = self.api.Studies.getAllStudiesUsingGET().result()
+        target_studies = [study for study in all_studies if institution in study.studyId.lower()]
+        num_studies = len(target_studies)
+        os.makedirs(CBIO_MUTATION_TYPE_COUNTS_P, exist_ok=True)
+
+        print(f"Downloading mutation type counts for {num_studies} studies from {institution.upper()}...")
+
+        for i, study in enumerate(target_studies):
+            study_id = study.studyId
+            output_path = pjoin(CBIO_MUTATION_TYPE_COUNTS_P, f"{study_id}.csv")
+
+            if os.path.exists(output_path) and not force:
+                print(f"    {study_id} mutation type counts already downloaded ({i+1}/{num_studies}).")
+                continue
+
+            try:
+                counts = self.get_mutation_type_counts(study_id)
+                counts.rename_axis('MutationType').rename('Count').to_csv(output_path, header=True)
+                print(f"    Saved mutation type counts for {study_id} ({i+1}/{num_studies}).")
+            except Exception as e:
+                print(f"    Skipping {study_id} due to error: {e}")
 
     def cancer_types_dict(self):
         """
@@ -131,85 +185,39 @@ class CbioApi:
                 return cancer_t.shortName
         return ''
 
-    def download_all_tcga_patient_clinical(self):
-        """
-        Downloads patient-level clinical data for all TCGA studies and saves them as CSV files.
-         Each CSV file is named {study_id}.csv and contains columns for patient ID, study ID, and all clinical
-         attributes (including survival data such as OS_STATUS, OS_MONTHS, DFS_STATUS, DFS_MONTHS if available).
-        """
 
-        all_studies = self.api.Studies.getAllStudiesUsingGET().result()
-        tcga_studies = [s for s in all_studies if 'tcga' in s.studyId.lower()]
-        num_studies = len(tcga_studies)
+    def fetch_clinical_data(self, study_id, institution, base="https://www.cbioportal.org/api"):
+        # Sample-level clinical data (where CANCER_TYPE_DETAILED usually lives)
+        sample_resp = requests.get(
+            f"{base}/studies/{study_id}/clinical-data",
+            params={"clinicalDataType": "SAMPLE", "projection": "DETAILED"}
+        ).json()
+        sample_df = pd.DataFrame(sample_resp)
 
-        base_url = "https://www.cbioportal.org/api"
+        # Patient-level clinical data
+        patient_resp = requests.get(
+            f"{base}/studies/{study_id}/clinical-data",
+            params={"clinicalDataType": "PATIENT", "projection": "DETAILED"}
+        ).json()
+        patient_df = pd.DataFrame(patient_resp)
 
-        for i, study in enumerate(tcga_studies):
-            study_id = study.studyId
-            print(f"    Downloading survival data for study: {study_id} ({i + 1}/{num_studies})")
 
-            output_path = pjoin(CBIO_PATIENT_CLINICAL_STUDIES_P, f"{study_id}.csv")
+        # Pivot both from long to wide format (one row per sample/patient, one column per attribute)
+        sample_wide = sample_df.pivot_table(
+            index=["patientId", "sampleId"],
+            columns="clinicalAttributeId",
+            values="value",
+            aggfunc="first"
+        ).reset_index()
 
-            if os.path.exists(output_path):
-                print(f"    {study_id} already downloaded.")
-                continue
+        patient_wide = patient_df.pivot_table(
+            index="patientId",
+            columns="clinicalAttributeId",
+            values="value",
+            aggfunc="first"
+        ).reset_index()
 
-            try:
-                url = f"{base_url}/studies/{study_id}/clinical-data"
-
-                params = {
-                    "clinicalDataType": "PATIENT",
-                    "projection": "DETAILED"
-                }
-
-                response = requests.get(url, params=params)
-                response.raise_for_status()
-
-                raw_df = pd.DataFrame(response.json())
-
-                if raw_df.empty:
-                    print(f"    No clinical data found.")
-                    continue
-
-                wide_df = raw_df.pivot(
-                    index='patientId',
-                    columns='clinicalAttributeId',
-                    values='value'
-                ).reset_index()
-
-                wide_df.rename(columns={'patientId': 'PatientId'}, inplace=True)
-                wide_df.insert(1, 'StudyId', study_id)
-
-                if 'OS_STATUS' in wide_df.columns:
-                    wide_df['OS_STATUS'] = (
-                        wide_df['OS_STATUS']
-                        .astype(str)
-                        .str[0]
-                        .map({'0': 0, '1': 1})
-                    )
-
-                if 'OS_MONTHS' in wide_df.columns:
-                    wide_df['OS_MONTHS'] = pd.to_numeric(
-                        wide_df['OS_MONTHS'],
-                        errors='coerce'
-                    )
-
-                if 'DFS_STATUS' in wide_df.columns:
-                    wide_df['DFS_STATUS'] = (
-                        wide_df['DFS_STATUS']
-                        .astype(str)
-                        .str[0]  # Takes "0" from "0:DiseaseFree" or "1" from "1:Recurred..."
-                        .map({'0': 0, '1': 1})
-                    )
-
-                if 'DFS_MONTHS' in wide_df.columns:
-                    wide_df['DFS_MONTHS'] = pd.to_numeric(
-                        wide_df['DFS_MONTHS'],
-                        errors='coerce'
-                    )
-
-                wide_df.to_csv(output_path, index=False)
-                print(f"    Saved {study_id}.csv")
-
-            except Exception as e:
-                print(f"    Skipping {study_id} due to error: {e}")
+        patient_path = pjoin(CBIO_RAW_P, f"{institution}_clinical_data", f"patient_{institution}/{study_id}.csv")
+        sample_path = pjoin(CBIO_RAW_P, f"{institution}_clinical_data", f"sample_{institution}/{study_id}.csv")
+        patient_wide.to_csv(patient_path, index=False)
+        sample_wide.to_csv(sample_path, index=False)

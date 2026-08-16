@@ -7,13 +7,14 @@ import os
 from os.path import join as pjoin
 from cbio_api import CbioApi
 
-def merge_studies_by_cancer():
+def merge_studies_by_cancer(institution: str = 'tcga') -> None:
     """
-    Merge all TCGA studies by cancer type and save them as CSV files in path defined by CBIO_CANCER_MUTATIONS.
+    Merge all studies by cancer type and save them as CSV files in path defined by CBIO_CANCER_MUTATIONS.
     """
-    mutation_studies_files = glob.glob(pjoin(CBIO_MUTATION_STUDIES_WITH_SEQUENCES_P, "*.csv"))
+    mutation_studies_path = pjoin(CBIO_P, f'{institution}_studies_with_sequences')
+    mutation_studies_files = glob.glob(pjoin(mutation_studies_path, "*.csv"))
     if not mutation_studies_files:
-        print(f"    No cancer mutation studies CSV files found in the specified directory: {CBIO_MUTATION_STUDIES_WITH_SEQUENCES_P}")
+        print(f"    No cancer mutation studies CSV files found in the specified directory: {mutation_studies_path}")
         return
 
     studies_dfs_dict = {os.path.splitext(os.path.basename(file))[0] : pd.read_csv(file, low_memory=False) for file in mutation_studies_files}
@@ -30,7 +31,7 @@ def merge_studies_by_cancer():
             continue
 
         if cancer_shortname not in CANCER_STUDIES_DICT.keys():
-            print(f"    No tcga studies found for cancer type {cancer_shortname}")
+            print(f"    No {institution} studies found for cancer type {cancer_shortname}")
         else:
             print(f"    Merging studies for cancer type: {cancer_shortname}...")
             merged_studies_df = pd.concat([studies_dfs_dict[study_id] for study_id in CANCER_STUDIES_DICT[cancer_shortname] if study_id in studies_dfs_dict], ignore_index=True)

@@ -74,7 +74,7 @@ def plot_volcano_matched_pairs():
             # Non-significant
             mask_ns = ~is_sig
             ax.scatter(df.loc[mask_ns, x_col], df.loc[mask_ns, 'neg_log_q'],
-                       alpha=0.2, color='grey', label='Not Significant')
+                       alpha=0.15, color='grey', label='Not Significant')
 
             # Significant Pathogenic (Positive shift)
             mask_patho = is_sig & is_pos
@@ -101,13 +101,13 @@ def plot_volcano_matched_pairs():
         apply_scatter(ax1, X1_COL)
         ax1.axvline(x=0, color='black', linestyle='-', alpha=0.2)
         ax1.set_title(f"Directional Shift ($\Delta\mu$)", fontsize=14)
-        ax1.set_xlabel("Delta Mean (Cancer $\mu$ - Background $\mu$)", fontsize=12)
+        ax1.set_xlabel("$\Delta\mu$", fontsize=12)
         ax1.set_ylabel("$-log_{10}(Q\text{-value})$", fontsize=12)
 
         # Plot B: Wasserstein Magnitude
         apply_scatter(ax2, X2_COL)
         ax2.set_title(f"Absolute Distance ($W_1$)", fontsize=14)
-        ax2.set_xlabel("Wasserstein Distance (Total Distribution Change)", fontsize=12)
+        ax2.set_xlabel("$W_1$", fontsize=12)
         ax2.legend(loc='upper right', fontsize=9)
 
         plt.suptitle(f"Matched Pathway Pathogenicity Analysis: {cancer_name} cancer", fontsize=18, y=1.02)

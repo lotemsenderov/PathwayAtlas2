@@ -9,7 +9,27 @@ from tqdm import tqdm
 
 from definitions import *
 from distance_utils import *
+from kegg_api import KeggGene
 from p7_bootstrap_pathways import bootstrap, calculate_p_value
+
+
+def get_gene_symbol(kegg_id):
+    """
+    Looks up the primary gene symbol (e.g. 'BRCA1') for a KEGG gene id from the
+    locally cached KeggGene pickle. Returns None if the gene hasn't been
+    downloaded yet (never hits the network, to stay safe under multiprocessing).
+    """
+    safe_id = kegg_id.replace(":", "_")
+    pickle_path = pjoin(KEGG_GENES_P, f"{safe_id}.pickle")
+    if not os.path.exists(pickle_path):
+        return None
+    try:
+        gene = KeggGene(kegg_id, redownload=False)
+        if gene.ref_names:
+            return gene.ref_names[0].rstrip(',')
+    except Exception:
+        pass
+    return None
 
 
 def process_single_gene(kegg_id, gene_cancer_scores, n_iters, bins):
@@ -67,6 +87,7 @@ def process_single_gene(kegg_id, gene_cancer_scores, n_iters, bins):
 
         return {
             'gene_id': kegg_id,
+            'gene_name': get_gene_symbol(kegg_id),
             'wasserstein_distance': w_dist,
             'delta_means': d_means,
             'p_value': p_val,

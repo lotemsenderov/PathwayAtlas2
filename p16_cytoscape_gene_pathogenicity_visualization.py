@@ -35,8 +35,8 @@ import networkx as nx
 import numpy as np
 import pandas as pd
 import requests
-
-from definitions import KEGG_PATHWAY_METADATA_FILE, PLOTS_P, COLOR_MAP, DATA_P
+import re
+from definitions import FILTERED_KEGG_PATHWAY_METADATA_FILE, PLOTS_P, COLOR_MAP, DATA_P, RESULTS_P
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Configuration
@@ -46,8 +46,7 @@ BASE_P = "/cs/labs/dina/ophirmil12/PathwayAtlas2"
 GENE_LEVEL_P = pjoin(BASE_P, "results", "gene_level_results")
 DRUGGABILITY_FILE = pjoin(DATA_P, "papers", "NIHMS80906-supplement-Table_S1.xlsx")
 
-# TARGET_PATHWAYS = ["hsa04722", "hsa04216", "hsa04137", "hsa04080", "hsa00470", "hsa01522", "hsa04950"]
-TARGET_PATHWAYS = ["hsa04722"]
+
 
 Q_THRESHOLD = 0.05
 
@@ -176,6 +175,25 @@ def compute_betweenness(G: nx.DiGraph) -> dict:
         return {n: 0.0 for n in G.nodes()}
 
 
+def save_centrality_csv(pathway_id: str,  G: nx.DiGraph, bc_dict: dict) -> None:
+    out_dir = pjoin(RESULTS_P, "centrality")        
+    os.makedirs(out_dir, exist_ok=True)
+    out_path = pjoin(out_dir, f"{pathway_id}.csv")
+    if os.path.exists(out_path):
+        print(f"  Centrality CSV already exists, skipping: {out_path}")
+        return
+
+    rows = [
+        {"gene_id": G.nodes[n]["kegg_ids"][0] if G.nodes[n]["kegg_ids"] else n,
+         "gene_label": G.nodes[n]["label"],
+         "betweenness_centrality": bc_dict.get(n, 0.0)}
+        for n in G.nodes()
+    ]
+    pd.DataFrame(rows).sort_values("betweenness_centrality", ascending=False).to_csv(
+        out_path, index=False
+    )
+
+
 def scale_sizes(bc_dict: dict, node_list: list) -> np.ndarray:
     vals = np.array([bc_dict.get(n, 0.0) for n in node_list])
     vmax = vals.max()
@@ -188,6 +206,19 @@ def scale_sizes(bc_dict: dict, node_list: list) -> np.ndarray:
 # ─────────────────────────────────────────────────────────────────────────────
 # Plotting
 # ─────────────────────────────────────────────────────────────────────────────
+def short_pathway_name(pathway_id):
+    with open(FILTERED_KEGG_PATHWAY_METADATA_FILE, "rb") as f:
+        metadata = pickle.load(f)
+    MAX_NAME_LEN = 40
+    name = metadata.get(pathway_id, {}).get('name', pathway_id)
+    name = re.sub(r"\s*-\s*Homo sapiens \(human\)\s*$", "", name)
+    name = re.sub(r"[^A-Za-z0-9]+", "_", name).strip("_")
+    if len(name) > MAX_NAME_LEN:
+        truncated = name[:MAX_NAME_LEN]
+        if "_" in truncated:  # cut at a word boundary instead of mid-word
+            truncated = truncated[:truncated.rfind("_")]
+        name = truncated
+    return name
 
 def plot_pathway(
     pathway_id: str,
@@ -248,8 +279,7 @@ def plot_pathway(
     def make_label(node):
         base  = G.nodes[node]["label"]
         stars = druggability.get(base, "")
-        # return f"{base}\n{stars}" if stars else base
-        return base
+        return f"{base}\n{stars}" if stars else base
 
     labels = {n: make_label(n) for n in label_set if G.nodes[n]["label"]}
 
@@ -286,7 +316,9 @@ def plot_pathway(
         connectionstyle="arc3,rad=0.05",
     )
     if edge_coll is not None:
-        edge_coll.set_zorder(1)
+        items = edge_coll if isinstance(edge_coll, list) else [edge_coll]
+        for item in items:
+            item.set_zorder(1)
 
     # non-significant nodes — above edges, faded so colored nodes dominate
     if nonsig_nodes:
@@ -325,7 +357,7 @@ def plot_pathway(
     sm = cm.ScalarMappable(cmap=cmap, norm=norm)
     sm.set_array([])
     cbar = fig.colorbar(sm, ax=ax, fraction=0.025, pad=0.02, aspect=25)
-    cbar.set_label("𝔼(Cancer)-𝔼(Background)", fontsize=25 if simple else 16)
+    cbar.set_label("$\Delta \mu$", fontsize=25 if simple else 16)
     cbar.ax.tick_params(labelsize=14 if simple else 12)
 
     # ── legend ────────────────────────────────────────────────────────────────
@@ -348,13 +380,13 @@ def plot_pathway(
         mpatches.Patch(color="none", label="★ Speculative druggability"),
     ]
 
-    # ax.legend(
-    #     handles=legend_handles,
-    #     title="Node size ∝ betweenness centrality",
-    #     loc="lower right", fontsize=leg_fs, title_fontsize=leg_title_fs,
-    #     framealpha=0.88, ncol=1, borderpad=1.2,
-    #     handlelength=2.0, handleheight=1.4,
-    # )
+    ax.legend(
+        handles=legend_handles,
+        title="Node size ∝ betweenness centrality\nDruggability tier (Finan et al., 2017):",
+        loc="lower right", fontsize=leg_fs, title_fontsize=leg_title_fs,
+        framealpha=0.88, ncol=1, borderpad=1.2,
+        handlelength=2.0, handleheight=1.4,
+    )
 
     if not simple:
         short_name = pathway_name.split(" - Homo")[0]
@@ -369,8 +401,7 @@ def plot_pathway(
 
     os.makedirs(out_dir, exist_ok=True)
     suffix   = "_presentation" if simple else ""
-    # out_path = pjoin(out_dir, f"{pathway_id}_network{suffix}_no_legend.png")
-    out_path = pjoin(out_dir, f"{pathway_id}_network{suffix}_no_stars.png")
+    out_path = pjoin(out_dir, f"{short_pathway_name(pathway_id)}_network{suffix}.png")
     fig.savefig(out_path, dpi=dpi, bbox_inches="tight", facecolor="white")
     plt.close(fig)
     print(f"  Saved → {out_path}  [{len(sig_nodes)} sig / {n_nodes} total]")
@@ -413,10 +444,12 @@ def main():
     druggability = load_druggability()
     print(f"  {len(druggability):,} druggable genes loaded")
 
-    with open(KEGG_PATHWAY_METADATA_FILE, "rb") as f:
+    with open(FILTERED_KEGG_PATHWAY_METADATA_FILE, "rb") as f:
         pathway_meta = pickle.load(f)
 
-    for pathway_id in TARGET_PATHWAYS:
+    for pathway_id in pathway_meta.keys():
+        if pathway_id != "hsa04722":
+            continue
         meta = pathway_meta.get(pathway_id, {})
         pathway_name = meta.get("name", pathway_id)
         short = pathway_name.split(" - Homo")[0]
@@ -445,6 +478,9 @@ def main():
         for nid, bval in top_bc:
             print(f"    {G.nodes[nid]['label']:14s}  BC={bval:.4f}")
 
+        save_centrality_csv(pathway_id, G, bc_dict)
+        print(f"  Centrality CSV saved → {pjoin(RESULTS_P, 'centrality', cancer_type, pathway_id + '.csv')}")
+
         pathway_labels = {G.nodes[n]["label"] for n in G.nodes()}
         n_drug = sum(1 for lbl in pathway_labels if lbl in druggability)
         print(f"  Druggable genes in pathway: {n_drug}")
@@ -455,8 +491,8 @@ def main():
             druggability=druggability, out_dir=out_dir,
             q_threshold=Q_THRESHOLD, dpi=DPI,
         )
-        # plot_pathway(**shared, simple=False)
-        plot_pathway(**shared, simple=True)
+        plot_pathway(**shared, simple=False)
+        # plot_pathway(**shared, simple=True)
 
     print(f"\nDone. PNGs written to {out_dir}/")
 

@@ -134,7 +134,7 @@ def bootstrap(pathway_scores_df: pd.DataFrame, ref_hist, bin_edges, num_samples_
     return distances
 
 
-def bootstrap_pathway_for_cancer(pathway_scores_file: str, cancer_scores_file: str, bins=NUMBER_OF_BINS) -> None:
+def bootstrap_pathway_for_cancer(pathway_scores_file: str, cancer_scores_file: str, cancer_distances_file: str, bins=NUMBER_OF_BINS) -> None:
     """
     Creates histogram of the background scores for the given pathway,
     calculates the distance between the background and the cancer scores,
@@ -174,8 +174,6 @@ def bootstrap_pathway_for_cancer(pathway_scores_file: str, cancer_scores_file: s
 
     p_value = calculate_p_value(w_distance, boot_distances)
     print(f"    Pathway: {pathway_name}, P-value: {p_value}")
-
-    cancer_distances_file = pjoin(RESULTS_DISTANCES_P, os.path.basename(cancer_scores_file))
 
     print(f"    Updating distances file: {cancer_distances_file}...")
     cancer_distances_df = pd.read_csv(cancer_distances_file)
@@ -222,4 +220,4 @@ if __name__ == '__main__':
             print(f"Bootstrapping already completed for {os.path.basename(cancer_scores_file)} and pathway {pathway_name}")
         else:
             print(f"Bootstrapping pathway {pathway_name} for cancer file {os.path.basename(cancer_scores_file)}...")
-            bootstrap_pathway_for_cancer(pathway_scores_file, cancer_scores_file)
+            bootstrap_pathway_for_cancer(pathway_scores_file, cancer_scores_file, cancer_distances_path)

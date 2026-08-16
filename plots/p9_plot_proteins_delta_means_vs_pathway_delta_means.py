@@ -13,6 +13,27 @@ from kegg_api import KeggNetwork
 
 # Configuration
 cancer_type = 'pan_cancer'
+RESULTS_GENE_LEVEL_P = pjoin(RESULTS_P, 'gene_level_results')
+
+
+_gene_symbol_cache = {}
+
+def get_gene_symbol(gene_id: str) -> str:
+    """Return the primary HGNC symbol for a KEGG gene ID (e.g. 'hsa:5994' -> 'RFXAP').
+    Falls back to the raw ID if the pickle is missing or has no ref_names."""
+    if gene_id in _gene_symbol_cache:
+        return _gene_symbol_cache[gene_id]
+    fname = gene_id.replace(":", "_") + ".pickle"
+    fpath = pjoin(KEGG_GENES_P, fname)
+    symbol = gene_id  # fallback
+    if os.path.exists(fpath):
+        with open(fpath, "rb") as f:
+            g = pickle.load(f)
+        names = g.get("ref_names") or []
+        if names:
+            symbol = names[0].rstrip(",").strip()
+    _gene_symbol_cache[gene_id] = symbol
+    return symbol
 
 
 def get_gene_color(q_val):
@@ -139,6 +160,7 @@ def plot_pathway_gene_distributions():
         # --- Sufficient-data genes (filled circles) ---
         if not sufficient_genes.empty:
             jitter = np.random.uniform(-0.15, 0.15, size=len(sufficient_genes))
+            sufficient_genes['_jitter'] = jitter  # keep for label placement
             plt.scatter(
                 x=jitter,
                 y=sufficient_genes['delta_means'],
@@ -164,6 +186,31 @@ def plot_pathway_gene_distributions():
                 zorder=4,                    # behind sufficient-data dots
                 marker='o',
             )
+
+        # --- Label 3 most pathogenic significant genes ---
+        significant_genes = sufficient_genes[sufficient_genes['q_value'] < 0.05].copy()
+        if not significant_genes.empty:
+            # Sort by absolute delta_means to get most extreme values
+            significant_genes['abs_delta'] = significant_genes['delta_means'].abs()
+            top_3_pathogenic = significant_genes.nlargest(3, 'abs_delta')
+            
+            for idx, (gene_id, gene_row) in enumerate(top_3_pathogenic.iterrows()):
+                gene_name = get_gene_symbol(str(gene_id))
+                x_pos = gene_row['_jitter']
+                y_pos = gene_row['delta_means']
+                y_off = 0.012 if y_pos >= 0 else -0.012
+
+                plt.annotate(
+                    gene_name,
+                    xy=(x_pos, y_pos),
+                    xytext=(x_pos + 0.04, y_pos + y_off),
+                    fontsize=8,
+                    rotation=25,
+                    ha='left',
+                    va='bottom',
+                    alpha=0.8,
+                    arrowprops=dict(arrowstyle='-', color='grey', lw=0.7),
+                )
 
         # --- Pathway star ---
         plt.scatter(

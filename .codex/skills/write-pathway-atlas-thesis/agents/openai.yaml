@@ -1,0 +1,4 @@
+interface:
+  display_name: "Write PathwayAtlas Thesis"
+  short_description: "Build an evidence-grounded PathwayAtlas thesis"
+  default_prompt: "Use $write-pathway-atlas-thesis to inspect this repository and generate or update my modular LaTeX thesis."

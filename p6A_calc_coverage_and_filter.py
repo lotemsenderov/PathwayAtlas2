@@ -61,7 +61,7 @@ def get_gene_info_cache():
     return cache
 
 
-def run_coverage_calculation(distances_dir: str, mutations_dir: str):
+def run_coverage_calculation(distances_dir: str, mutations_dir: str, filter: bool = False):
     # 1. Load Pathway Metadata (Names and Gene Lists)
     if not os.path.exists(KEGG_PATHWAY_METADATA_FILE):
         print(f"Error: Metadata not found at {KEGG_PATHWAY_METADATA_FILE}")
@@ -162,30 +162,36 @@ def run_coverage_calculation(distances_dir: str, mutations_dir: str):
         for col in cols:
             results_df[col] = stats_df[col]
 
-        # Create a clearly named sub-folder for the backups
-        backup_folder = os.path.join(RESULTS_P, "distances_unfiltered_results_with_coverage_stats_backup")    # TODO: move this folder name to the definitions.py
-        os.makedirs(backup_folder, exist_ok=True)
+        if filter:
+            # Create a clearly named sub-folder for the backups
+            backup_folder = os.path.join(RESULTS_P, "hist_split_distances_unfiltered")    # TODO: move this folder name to the definitions.py
+            os.makedirs(backup_folder, exist_ok=True)
+            
+            backup_path = os.path.join(backup_folder, res_file)
+            results_df.to_csv(backup_path, index=False)
+            print(f"            Saved unfiltered backup to: {backup_folder}/{res_file}")
         
-        backup_path = os.path.join(backup_folder, res_file)
-        results_df.to_csv(backup_path, index=False)
-        print(f"            Saved unfiltered backup to: {backup_folder}/{res_file}")
-        
-        # 7. Filter the pathways
-        # Calculate the pathway-level coverage percentage: (covered_genes / total_genes) * 100
-        # We replace 0 with pd.NA temporarily to avoid division by zero errors, then fill with 0
-        pathway_coverage_pct = (results_df['num_covered_genes'] / results_df['num_genes'].replace(0, pd.NA)) * 100
-        pathway_coverage_pct = pathway_coverage_pct.fillna(0)
-        
-        # Filter based on the threshold (Assuming PATHWAY_COVERAGE_THRESHOLD is in your definitions.py)
-        filtered_df = results_df[pathway_coverage_pct >= PATHWAY_COVERAGE_THRESHOLD]
+            # 7. Filter the pathways
+            # Calculate the pathway-level coverage percentage: (covered_genes / total_genes) * 100
+            # We replace 0 with pd.NA temporarily to avoid division by zero errors, then fill with 0
+            pathway_coverage_pct = (results_df['num_covered_genes'] / results_df['num_genes'].replace(0, pd.NA)) * 100
+            pathway_coverage_pct = pathway_coverage_pct.fillna(0)
+            
+            # Filter based on the threshold (Assuming PATHWAY_COVERAGE_THRESHOLD is in your definitions.py)
+            filtered_df = results_df[pathway_coverage_pct >= PATHWAY_COVERAGE_THRESHOLD]
 
-        # Override the original file with the filtered dataframe
-        filtered_df.to_csv(res_path, index=False)
-        
-        dropped_count = len(results_df) - len(filtered_df)
-        print(f"            Successfully updated and filtered {res_file} (Dropped {dropped_count} pathways)")
-
+            # Override the original file with the filtered dataframe
+            filtered_df.to_csv(res_path, index=False)
+            
+            dropped_count = len(results_df) - len(filtered_df)
+            print(f"            Successfully updated and filtered {res_file} (Dropped {dropped_count} pathways)")
+        else:
+            # Save the updated results without filtering
+            results_df.to_csv(res_path, index=False)
+            print(f"            Successfully updated {res_file} without filtering.")
 
 if __name__ == "__main__":
-    run_coverage_calculation(RESULTS_DISTANCES_P, CBIO_CANCER_MUTATIONS_P)
+    # run_coverage_calculation(RESULTS_DISTANCES_P, CBIO_CANCER_MUTATIONS_P)
+    run_coverage_calculation(pjoin(RESULTS_P, 'hist_split_distances'), pjoin(CBIO_P, 'hist_split_mutations'), filter=False)
+    run_coverage_calculation(pjoin(RESULTS_P, 'genetic_split_distances'), pjoin(CBIO_P, 'genetic_split_mutations'), filter=False)
     print("\n\nFinished.")

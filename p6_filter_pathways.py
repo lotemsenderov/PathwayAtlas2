@@ -5,10 +5,10 @@ from collections import Counter
 import pickle
 import pandas as pd
 import matplotlib.pyplot as plt
-import matplotlib.gridspec as gridspec
 from matplotlib.colors import LinearSegmentedColormap
-from matplotlib.patches import FancyBboxPatch
 import seaborn as sns
+from scipy.cluster.hierarchy import linkage, leaves_list
+from scipy.spatial.distance import squareform
 from collections import Counter
 from pathlib import Path
 import csv
@@ -23,14 +23,15 @@ def compute_overlap_score(pathways: dict[str, set[str]]) -> float:
     """
     Compute the mean number of pathways each gene appears in.
     A score of 1.0 means perfectly non-redundant. Higher = more redundant.
- 
+
     This is the primary metric from Stoney et al. (2018).
+    Kept for reference; prefer compute_jaccard_overlap_score for size-aware redundancy.
     """
     gene_counts = Counter()
     for genes in pathways.values():
         for g in genes:
             gene_counts[g] += 1
- 
+
     if len(gene_counts) == 0:
         return 0.0
     return sum(gene_counts.values()) / len(gene_counts)
@@ -289,9 +290,99 @@ def _upper_triangle(mat: np.ndarray) -> np.ndarray:
     """Extract upper triangle values (excluding diagonal)."""
     mask = np.triu(np.ones_like(mat, dtype=bool), k=1)
     return mat[mask]
- 
 
- 
+
+def compute_jaccard_overlap_score(pathways: dict[str, set[str]]) -> float:
+    """
+    Mean pairwise Jaccard similarity across all pathway pairs.
+    0.0 = perfectly non-redundant; 1.0 = all pathways identical.
+    Accounts for pathway size differences (Jaccard normalises by union),
+    unlike the Stoney et al. gene-count metric.
+    """
+    mat = _jaccard_matrix(pathways)
+    vals = _upper_triangle(mat)
+    return float(np.mean(vals)) if len(vals) > 0 else 0.0
+
+
+def find_cancer_overlapping_pathways(
+    pathways: dict[str, set[str]],
+    pathway_metadata: dict[str, dict],
+    cancer_pathway_ids: set[str],
+    n_std: float = 1.0,
+) -> tuple[pd.DataFrame, float]:
+    """
+    Find non-cancer pathways whose gene content overlaps strongly with at
+    least one cancer-related pathway, using a data-driven Jaccard cutoff.
+
+    The threshold is (mean + n_std * std) of the full pairwise Jaccard
+    distribution across all pathway pairs in `pathways`.
+
+    Parameters
+    ----------
+    pathways : dict
+        pathway_id -> set of gene identifiers (the filtered/reduced set).
+    pathway_metadata : dict
+        pathway_id -> metadata dict (needs "name" key).
+    cancer_pathway_ids : set[str]
+        IDs of pathways considered cancer-related (consensus set).
+    n_std : float
+        Number of standard deviations above the mean for the threshold.
+
+    Returns
+    -------
+    df : pd.DataFrame
+        One row per qualifying non-cancer pathway, sorted by
+        max_jaccard_with_cancer descending.
+    threshold : float
+        The Jaccard cutoff used.
+    """
+    pids = list(pathways.keys())
+    mat = _jaccard_matrix(pathways)
+
+    vals = _upper_triangle(mat)
+    threshold = float(np.mean(vals) + n_std * np.std(vals))
+    print(f"Jaccard co-overlap threshold (mean + {n_std}σ): {threshold:.4f}  "
+          f"(mean={np.mean(vals):.4f}, std={np.std(vals):.4f})")
+
+    pid_to_idx = {pid: i for i, pid in enumerate(pids)}
+    cancer_ids_present = [pid for pid in cancer_pathway_ids if pid in pid_to_idx]
+
+    rows = []
+    for pid in pids:
+        if pid in cancer_pathway_ids:
+            continue
+        idx = pid_to_idx[pid]
+        cancer_jaccards = {
+            cpid: mat[idx, pid_to_idx[cpid]]
+            for cpid in cancer_ids_present
+        }
+        if not cancer_jaccards:
+            continue
+
+        above = {cpid: j for cpid, j in cancer_jaccards.items() if j >= threshold}
+        if not above:
+            continue
+
+        max_j = max(cancer_jaccards.values())
+        mean_j = float(np.mean(list(cancer_jaccards.values())))
+        top_partner = max(above, key=above.get)
+
+        rows.append({
+            "pathway_id": pid,
+            "pathway_name": pathway_metadata.get(pid, {}).get("name", "Unknown").split(" - Homo")[0],
+            "max_jaccard_with_cancer": round(max_j, 4),
+            "mean_jaccard_with_cancer": round(mean_j, 4),
+            "n_cancer_partners_above_threshold": len(above),
+            "top_cancer_partner_id": top_partner,
+            "top_cancer_partner_name": pathway_metadata.get(top_partner, {}).get("name", "Unknown").split(" - Homo")[0],
+            "top_cancer_partner_jaccard": round(above[top_partner], 4),
+        })
+
+    df = pd.DataFrame(rows).sort_values("max_jaccard_with_cancer", ascending=False).reset_index(drop=True)
+    print(f"Found {len(df)} non-cancer pathways above threshold.")
+    return df, threshold
+
+
 # ============================================================================
 # Color scheme
 # ============================================================================
@@ -303,8 +394,8 @@ JACCARD_CMAP = LinearSegmentedColormap.from_list(
     N=256,
 )
  
-COLOR_BEFORE = COLOR_MAP['teal']
-COLOR_AFTER = COLOR_MAP['dark-blue']
+COLOR_BEFORE = COLOR_MAP['pink']
+COLOR_AFTER = COLOR_MAP['teal']
 COLOR_MUTED = COLOR_MAP['grey']
 COLOR_BG = COLOR_MAP['bg']
  
@@ -313,181 +404,58 @@ COLOR_BG = COLOR_MAP['bg']
 # ============================================================================
  
 
-def plot_redundancy_summary(
-    pathways_before: dict[str, set[str]],
-    pathways_after: dict[str, set[str]],
-    stats: dict,
-    target_gene_coverage: float = 1,
+def plot_jaccard_heatmap(
+    pathways: dict[str, set[str]],
+    label: str,
     save_path: str | Path | None = None,
-    figsize: tuple = (14, 8),
+    figsize: tuple = (5.5, 5),
     dpi: int = 300,
     vmax: float = 0.8,
 ) -> plt.Figure:
     """
-    Combined 4-panel figure:
-      - Top left:  Jaccard heatmap BEFORE
-      - Top right: Jaccard heatmap AFTER
-      - Bottom left: Jaccard distribution histogram
-      - Bottom right: Summary statistics table
- 
-    This is the main figure for your paper/thesis.
- 
-    Parameters
-    ----------
-    pathways_before : dict
-        Pathways before set cover (after category pre-filtering).
-    pathways_after : dict
-        Pathways after set cover.
-    stats : dict, optional
-        Output of reduce_kegg_redundancy(). If None, computed here.
-    save_path : str or Path, optional
-        If provided, saves the figure. Supports .pdf, .png, .svg.
-    figsize : tuple
-        Figure size in inches.
-    dpi : int
-        Resolution for raster output.
-    vmax : float
-        Colormap ceiling for heatmaps.
- 
-    Returns
-    -------
-    matplotlib.figure.Figure
+    Pairwise Jaccard similarity heatmap, rows/cols ordered by hierarchical
+    clustering so redundant pathway blocks appear as visible patches.
     """
-    # ---- Compute matrices ----
-    mat_before = _jaccard_matrix(pathways_before)
-    mat_after = _jaccard_matrix(pathways_after)
-    np.fill_diagonal(mat_before, 0)
-    np.fill_diagonal(mat_after, 0)
- 
-    vals_before = _upper_triangle(mat_before + np.diag(np.ones(len(mat_before))))
-    vals_after = _upper_triangle(mat_after + np.diag(np.ones(len(mat_after))))
-    # Recompute without diagonal
-    vals_before = _upper_triangle(mat_before)
-    vals_after = _upper_triangle(mat_after)
+    mat = _jaccard_matrix(pathways)
+    np.fill_diagonal(mat, 0)
 
-    # ---- Create figure ----
-    fig = plt.figure(figsize=figsize)
-    gs = gridspec.GridSpec(
-        2, 3, figure=fig,
-        width_ratios=[1, 1, 0.05],
-        height_ratios=[1, 0.85],
-        hspace=0.35, wspace=0.3,
+    # Reorder by average-linkage clustering on Jaccard distance
+    dist = 1.0 - mat
+    np.fill_diagonal(dist, 0)
+    Z = linkage(squareform(dist, checks=False), method="average")
+    order = leaves_list(Z)
+    mat = mat[np.ix_(order, order)]
+
+    n = len(pathways)
+    fig, (ax, cax) = plt.subplots(
+        1, 2, figsize=figsize,
+        gridspec_kw={"width_ratios": [1, 0.04], "wspace": 0.03},
     )
- 
-    # ---- Panel A: Heatmap before ----
-    ax_hm1 = fig.add_subplot(gs[0, 0])
-    im1 = ax_hm1.imshow(mat_before, cmap=JACCARD_CMAP, vmin=0, vmax=vmax,
-                          aspect="auto", interpolation="nearest")
-    ax_hm1.set_title(f"Pairwise Jaccard Similiarity - Before",
-                     fontsize=11, fontweight=500, pad=8)
-    ax_hm1.set_xlabel("Pathway index", fontsize=9)
-    ax_hm1.set_ylabel("Pathway index", fontsize=9)
-    ax_hm1.tick_params(labelsize=7)
-    ax_hm1.text(-0.12, 1.08, "A", transform=ax_hm1.transAxes,
-                fontsize=16, fontweight=700, va="top")
- 
-    # ---- Panel B: Heatmap after ----
-    ax_hm2 = fig.add_subplot(gs[0, 1])
-    im2 = ax_hm2.imshow(mat_after, cmap=JACCARD_CMAP, vmin=0, vmax=vmax,
-                          aspect="auto", interpolation="nearest")
-    ax_hm2.set_title(f"Pairwise Jaccard Similiarity - After",
-                     fontsize=11, fontweight=500, pad=8)
-    ax_hm2.set_xlabel("Pathway index", fontsize=9)
-    ax_hm2.set_ylabel("Pathway index", fontsize=9)
-    ax_hm2.tick_params(labelsize=7)
-    ax_hm2.text(-0.12, 1.08, "B", transform=ax_hm2.transAxes,
-                fontsize=16, fontweight=700, va="top")
- 
-    # ---- Shared colorbar ----
-    cax = fig.add_subplot(gs[0, 2])
-    cbar = fig.colorbar(im2, cax=cax)
-    cbar.set_label("Jaccard similarity", fontsize=9)
+
+    im = ax.imshow(mat, cmap=JACCARD_CMAP, vmin=0, vmax=vmax,
+                   aspect="equal", interpolation="nearest")
+    ax.set_title(
+        f"Pairwise Jaccard Similarity — {label}\n(n = {n} pathways, clustered)",
+        fontsize=10, fontweight=500, pad=6,
+    )
+    ax.set_xlabel("Pathway (clustered order)", fontsize=8)
+    ax.set_ylabel("Pathway (clustered order)", fontsize=8)
+    ax.set_xticks([])
+    ax.set_yticks([])
+
+    cbar = fig.colorbar(im, cax=cax)
+    cbar.set_label("Jaccard similarity", fontsize=8, labelpad=4)
+    cbar.set_ticks([0, 0.2, 0.4, 0.6, 0.8])
     cbar.ax.tick_params(labelsize=7)
- 
-    # ---- Panel C: Histogram ----
-    ax_hist = fig.add_subplot(gs[1, 0])
-    bins = np.linspace(0, 1, 41)
- 
-    bin_width = bins[1] - bins[0]
-    bar_width = bin_width * 0.45
-    bin_centers = (bins[:-1] + bins[1:]) / 2
 
-    counts_before, _ = np.histogram(vals_before, bins=bins, density=True)
-    counts_after, _ = np.histogram(vals_after, bins=bins, density=True)
+    fig.tight_layout()
 
-    ax_hist.bar(bin_centers - bar_width / 2, counts_before, width=bar_width,
-                alpha=0.8, color=COLOR_BEFORE, edgecolor="white", linewidth=0.4,
-                label=f"Before ({len(pathways_before)})")
-    ax_hist.bar(bin_centers + bar_width / 2, counts_after, width=bar_width,
-                alpha=0.8, color=COLOR_AFTER, edgecolor="white", linewidth=0.4,
-                label=f"After ({len(pathways_after)})")
- 
-    ax_hist.set_xlabel("Pairwise Jaccard similarity", fontsize=10)
-    ax_hist.set_ylabel("Density", fontsize=10)
-    ax_hist.legend(fontsize=9, frameon=False, loc="upper right")
-    ax_hist.spines["top"].set_visible(False)
-    ax_hist.spines["right"].set_visible(False)
-    ax_hist.tick_params(labelsize=8)
-    ax_hist.text(-0.12, 1.08, "C", transform=ax_hist.transAxes,
-                 fontsize=16, fontweight=700, va="top")
- 
-    # ---- Panel D: Summary stats table ----
-    ax_stats = fig.add_subplot(gs[1, 1])
-    ax_stats.axis("off")
-    ax_stats.text(-0.12, 1.08, "D", transform=ax_stats.transAxes,
-                  fontsize=16, fontweight=700, va="top")
- 
-    n_high_before = int(np.sum(vals_before > 0.3))
-    n_high_after = int(np.sum(vals_after > 0.3))
-    max_jac_before = float(np.max(vals_before)) if len(vals_before) > 0 else 0
-    max_jac_after = float(np.max(vals_after)) if len(vals_after) > 0 else 0
-    mean_jac_before = float(np.mean(vals_before)) if len(vals_before) > 0 else 0
-    mean_jac_after = float(np.mean(vals_after)) if len(vals_after) > 0 else 0
- 
-    table_data = [
-        ["Pathways", str(stats["after_prefilter"]), str(stats["after_set_cover"])],
-        ["Unique genes", str(stats["genes_before"]), str(stats["genes_after"])],
-        ["Gene coverage", "100%", f"{stats['gene_coverage_achieved']}%"],
-        ["Overlap score", f"{stats['overlap_before']:.2f}", f"{stats['overlap_after']:.2f}"],
-        ["Mean Jaccard", f"{mean_jac_before:.4f}", f"{mean_jac_after:.4f}"],
-        ["Max Jaccard", f"{max_jac_before:.3f}", f"{max_jac_after:.3f}"],
-        ["Pairs J > 0.3", f"{n_high_before:,}", f"{n_high_after:,}"],
-        ["Redundancy reduction", "", f"{stats['redundancy_reduction_pct']}%"],
-    ]
- 
-    table = ax_stats.table(
-        cellText=table_data,
-        colLabels=["Metric", "Before", "After"],
-        loc="center",
-        cellLoc="center",
-        colColours=[COLOR_BG, COLOR_BG, COLOR_BG],
-    )
- 
-    table.auto_set_font_size(False)
-    table.set_fontsize(9)
-    table.scale(1.0, 1.6)
- 
-    # Style the table
-    for (row, col), cell in table.get_celld().items():
-        cell.set_edgecolor("#D3D1C7")
-        cell.set_linewidth(0.5)
-        if row == 0:
-            cell.set_text_props(fontweight=500)
-            cell.set_facecolor(COLOR_BG)
-        else:
-            cell.set_facecolor("white")
-        # Highlight the "After" column values
-        if col == 2 and row > 0:
-            cell.set_text_props(color=COLOR_AFTER, fontweight=500)
- 
-    fig.suptitle(
-        f"KEGG Pathway Dataset Redundancy Reduction via Hitting Set Cover (gene coverage target = {target_gene_coverage * 100}%)",
-        fontsize=13, fontweight=500, y=0.98,
-    )
- 
     if save_path:
         fig.savefig(save_path, dpi=dpi, bbox_inches="tight")
-        print(f"Saved summary figure to {save_path}")
+        print(f"Saved heatmap ({label}) to {save_path}")
+
+    return fig
+
 
 def plot_pathway_sizes(
     pathways_before: dict[str, set[str]],
@@ -547,9 +515,241 @@ def plot_pathway_sizes(
         print(f"Saved size distribution to {save_path}")
 
 
+def plot_cancer_overlapping_pathways(
+    df: pd.DataFrame,
+    threshold: float,
+    top_n: int = 30,
+    save_path: str | Path | None = None,
+    figsize: tuple = (9, 7),
+    dpi: int = 300,
+) -> plt.Figure:
+    """
+    Lollipop plot of non-cancer pathways ranked by their max Jaccard
+    similarity with any cancer-related pathway.
+
+    Each lollipop head is coloured by max Jaccard value; the dashed
+    vertical line marks the threshold (mean + 1σ). Pathway names on
+    the y-axis make the plot directly interpretable.
+    """
+    top = df.head(top_n).sort_values("max_jaccard_with_cancer").copy()
+
+    fig, ax = plt.subplots(figsize=figsize)
+
+    y = np.arange(len(top))
+
+    # Stems
+    ax.hlines(y, 0, top["max_jaccard_with_cancer"],
+              color="#E0E0E0", linewidth=1.2, zorder=1)
+
+    # Heads coloured by value
+    sc = ax.scatter(
+        top["max_jaccard_with_cancer"], y,
+        c=top["max_jaccard_with_cancer"],
+        cmap=JACCARD_CMAP,
+        vmin=threshold * 0.9,
+        vmax=top["max_jaccard_with_cancer"].max(),
+        s=55, zorder=3, linewidths=0.4, edgecolors="white",
+    )
+
+    # Threshold line
+    ax.axvline(threshold, color="#AAAAAA", linestyle="--", linewidth=1.0, zorder=2)
+    ax.text(
+        threshold + 0.003, len(top) - 0.3,
+        f"μ + σ = {threshold:.3f}",
+        fontsize=7.5, color="#888888", va="top",
+    )
+
+    # Annotate top-partner name on the highest bars
+    for _, row in top.tail(5).iterrows():
+        ax.text(
+            row["max_jaccard_with_cancer"] + 0.003,
+            top.index.get_loc(row.name),
+            row["top_cancer_partner_name"][:35],
+            va="center", fontsize=6.5, color=COLOR_MUTED,
+        )
+
+    ax.set_yticks(y)
+    ax.set_yticklabels(top["pathway_name"].str[:50], fontsize=7.5)
+    ax.set_xlabel("Max Jaccard similarity with a cancer-related pathway", fontsize=10)
+    ax.set_xlim(0, top["max_jaccard_with_cancer"].max() * 1.35)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.tick_params(axis="x", labelsize=8)
+
+    cbar = fig.colorbar(sc, ax=ax, pad=0.01, shrink=0.5)
+    cbar.set_label("Max Jaccard with cancer pathway", fontsize=8)
+    cbar.ax.tick_params(labelsize=7)
+
+    fig.tight_layout()
+
+    if save_path:
+        fig.savefig(save_path, dpi=dpi, bbox_inches="tight")
+        print(f"Saved cancer-overlapping pathways plot to {save_path}")
+
+    return fig
+
+
+def _max_jaccard_per_pathway(pathways: dict[str, set[str]]) -> np.ndarray:
+    """For each pathway, the highest Jaccard it has with any other pathway."""
+    mat = _jaccard_matrix(pathways)
+    np.fill_diagonal(mat, 0)
+    return np.max(mat, axis=1)
+
+
+def plot_redundancy_reduction_bars(
+    pathways_before: dict[str, set[str]],
+    pathways_after: dict[str, set[str]],
+    threshold: float = 0.3,
+    save_path: str | Path | None = None,
+    figsize: tuple = (4, 5),
+    dpi: int = 300,
+) -> plt.Figure:
+    """
+    Before/after bar chart of pathways that have at least one near-duplicate
+    (max Jaccard > threshold). Focuses on the redundancy story alone.
+    """
+    max_j_before = _max_jaccard_per_pathway(pathways_before)
+    max_j_after  = _max_jaccard_per_pathway(pathways_after)
+
+    n_high_before = int(np.sum(max_j_before > threshold))
+    n_high_after  = int(np.sum(max_j_after  > threshold))
+    pct_reduction = (n_high_before - n_high_after) / max(n_high_before, 1) * 100
+
+    w = 0.4
+    fig, ax = plt.subplots(figsize=figsize)
+
+    bar_b = ax.bar(0, n_high_before, width=w, color=COLOR_BEFORE, alpha=0.85,
+                   label=f"Before (n = {len(pathways_before)} pathways)", zorder=3)
+    bar_a = ax.bar(0.5, n_high_after, width=w, color=COLOR_AFTER,  alpha=0.85,
+                   label=f"After  (n = {len(pathways_after)} pathways)",  zorder=3)
+
+    # Value labels above bars
+    for bar, val in [(bar_b, n_high_before), (bar_a, n_high_after)]:
+        ax.text(bar[0].get_x() + bar[0].get_width() / 2,
+                val + n_high_before * 0.015,
+                f"{val:,}", ha="center", va="bottom", fontsize=10, fontweight=500)
+
+    ax.set_xticks([0, 0.5])
+    ax.set_xticklabels(["Before", "After"], fontsize=11)
+    ax.set_xlim(-0.35, 1.0)
+    ax.set_ylabel(f"Pathways with a near-duplicate\n(max Jaccard > {threshold:.3f})", fontsize=10)
+    ax.legend(fontsize=9, frameon=False)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.tick_params(axis="y", labelsize=8)
+    ax.set_ylim(0, n_high_before * 1.18)
+
+    fig.tight_layout()
+    if save_path:
+        fig.savefig(save_path, dpi=dpi, bbox_inches="tight")
+        print(f"Saved redundancy reduction bars to {save_path}")
+    return fig
+
+
+def plot_redundancy_reduction_histogram(
+    pathways_before: dict[str, set[str]],
+    pathways_after: dict[str, set[str]],
+    threshold: float = 0.3,
+    save_path: str | Path | None = None,
+    figsize: tuple = (6, 4),
+    dpi: int = 300,
+) -> plt.Figure:
+    """
+    Overlapping histograms of all pairwise Jaccard similarities, before vs after.
+    x = Jaccard similarity between a pathway pair, y = number of pairs.
+    Log y-scale is used because the distribution is heavily right-skewed
+    (most pairs have J ≈ 0; the interesting redundant pairs are in the tail).
+    """
+    mat_before = _jaccard_matrix(pathways_before)
+    mat_after  = _jaccard_matrix(pathways_after)
+    np.fill_diagonal(mat_before, 0)
+    np.fill_diagonal(mat_after,  0)
+    vals_before = _upper_triangle(mat_before)
+    vals_after  = _upper_triangle(mat_after)
+
+    bins = np.linspace(0, 1, 50)
+
+    fig, ax = plt.subplots(figsize=figsize)
+
+    n_pairs_before = len(vals_before)
+    n_pairs_after  = len(vals_after)
+    ax.hist(vals_before, bins=bins, color=COLOR_MAP['pink'], alpha=0.65,
+            label=f"Before  ({n_pairs_before:,} pairs)", zorder=2)
+    ax.hist(vals_after,  bins=bins, color=COLOR_MAP['teal'],  alpha=0.65,
+            label=f"After    ({n_pairs_after:,} pairs)",  zorder=3)
+
+    ax.axvline(threshold, color="#AAAAAA", linestyle="--", linewidth=0.9, zorder=4)
+    ax.text(threshold + 0.02, ax.get_ylim()[1] * 0.5,
+            f"J = {threshold:.3f}", fontsize=7.5, color="#888888", va="top")
+
+    ax.set_yscale("log")
+    ax.set_xlabel("Jaccard similarity between pathway pairs", fontsize=10)
+    ax.set_ylabel("Number of pathway pairs (log scale)", fontsize=10)
+    ax.set_xlim(0, 1)
+    ax.legend(fontsize=9, frameon=False)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.tick_params(labelsize=8)
+
+    fig.tight_layout()
+    if save_path:
+        fig.savefig(save_path, dpi=dpi, bbox_inches="tight")
+        print(f"Saved redundancy reduction histogram to {save_path}")
+    return fig
+
+
+def plot_redundancy_reduction_violin(
+    pathways_before: dict[str, set[str]],
+    pathways_after: dict[str, set[str]],
+    threshold: float = 0.3,
+    save_path: str | Path | None = None,
+    figsize: tuple = (5, 4.5),
+    dpi: int = 300,
+) -> plt.Figure:
+    """
+    Violin + strip plot of per-pathway max Jaccard, before vs. after.
+    Shows the full distribution shape including the outlier tail.
+    Each dot is one pathway; the horizontal dashed line marks the
+    near-duplicate threshold.
+    """
+    max_j_before = _max_jaccard_per_pathway(pathways_before)
+    max_j_after  = _max_jaccard_per_pathway(pathways_after)
+
+    df = pd.concat([
+        pd.DataFrame({"Max Jaccard": max_j_before,
+                      "Set": f"Before\n(n = {len(pathways_before)})"}),
+        pd.DataFrame({"Max Jaccard": max_j_after,
+                      "Set": f"After\n(n = {len(pathways_after)})"}),
+    ])
+
+    fig, ax = plt.subplots(figsize=figsize)
+
+    sns.violinplot(data=df, x="Set", y="Max Jaccard", ax=ax,
+                   palette=[COLOR_BEFORE, COLOR_AFTER],
+                   inner=None, cut=0, linewidth=0.8, alpha=0.5)
+    sns.stripplot(data=df, x="Set", y="Max Jaccard", ax=ax,
+                  palette=[COLOR_BEFORE, COLOR_AFTER],
+                  size=2.5, alpha=0.45, jitter=0.12, zorder=3)
+
+    ax.axhline(threshold, color="#AAAAAA", linestyle="--", linewidth=0.9, zorder=4)
+    ax.text(1.52, threshold + 0.01, f"J = {threshold}", fontsize=7.5,
+            color="#888888", va="bottom")
+
+    ax.set_xlabel("")
+    ax.set_ylabel("Highest Jaccard similarity with any other pathway", fontsize=9.5)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.tick_params(labelsize=9)
+
+    fig.tight_layout()
+    if save_path:
+        fig.savefig(save_path, dpi=dpi, bbox_inches="tight")
+        print(f"Saved redundancy reduction violin to {save_path}")
+    return fig
+
+
 if __name__ == '__main__':
 
-    #target_gene_coverage = 1.0  
     target_gene_coverage = 0.95
 
     # Load pathway metadata
@@ -576,7 +776,7 @@ if __name__ == '__main__':
             pathway_metadata.pop(pid)
 
     filtered = {pid: set(d["genes_ids"]) for pid, d in pathway_metadata.items()}
-    overlap_before = compute_overlap_score(filtered)
+    overlap_before = compute_jaccard_overlap_score(filtered)
 
     print(f"Finished filtering by categories, number of pathways after: {len(pathway_metadata)}")
 
@@ -584,7 +784,7 @@ if __name__ == '__main__':
 
     # run set cover algorithm
 
-    consensus_s2_csv_file = pjoin(FIGURES_P, "consensus/Table S2.csv")
+    consensus_s2_csv_file = pjoin(FIGURES_P, "consensus/Table_S2.csv")
     consensus_s2_df = pd.read_csv(consensus_s2_csv_file)
     consensus_pathways = set()
 
@@ -596,11 +796,13 @@ if __name__ == '__main__':
             continue
         consensus_pathways |= set([pid for pid in pathway_ids if pid in filtered.keys()])
 
+    # print(f"Defined {len(consensus_pathways)} consensus pathways using Table S2.")
+
     with open(pjoin(KEGG_P, "cancer_hallmark_kegg_pathways.csv")) as f:
         for row in csv.DictReader(f):
             consensus_pathways.add(row["kegg_id"])
 
-    print(f"Defined {len(consensus_pathways)} consensus pathways.")
+    print(f"Defined {len(consensus_pathways)} consensus pathways using cancer hallmark genes as well.")
 
     cover_set, omitted_info = hitting_set_cover_with_provenance(pathway_metadata, consensus_pathways=consensus_pathways, gene_coverage=target_gene_coverage)
     save_omitted_pathways_report_csv(omitted_info, pjoin(PATHWAY_FILTERING_P, f"omitted_pathways_info_{target_gene_coverage}_coverage.csv"))
@@ -619,7 +821,7 @@ if __name__ == '__main__':
     print("Plotting results...")
 
     reduced = {pid: set(d["genes_ids"]) for pid, d in reduced_metadata.items()}
-    overlap_after = compute_overlap_score(reduced)
+    overlap_after = compute_jaccard_overlap_score(reduced)
 
     universe_before = set()
     for g in filtered.values():
@@ -629,28 +831,85 @@ if __name__ == '__main__':
         universe_after |= g
     actual_coverage = len(universe_after) / len(universe_before) if universe_before else 0
 
+    # Data-driven redundancy threshold: mean + 1 std of pairwise Jaccard
+    # (same logic as the cancer co-overlap analysis — avoids arbitrary cutoffs)
+    mat_filtered = _jaccard_matrix(filtered)
+    mat_reduced = _jaccard_matrix(reduced)
+    np.fill_diagonal(mat_filtered, 0)
+    np.fill_diagonal(mat_reduced, 0)
+    vals_before = _upper_triangle(mat_filtered)
+    vals_after = _upper_triangle(mat_reduced)
+    redundancy_threshold = float(np.percentile(vals_before, 99))
+    print(f"Redundancy threshold (99th percentile of pairwise Jaccard): {redundancy_threshold:.4f}")
+
+    n_high_before = int(np.sum(vals_before > redundancy_threshold))
+    n_high_after = int(np.sum(vals_after > redundancy_threshold))
+    high_pair_reduction_pct = round(
+        (n_high_before - n_high_after) / max(n_high_before, 1) * 100, 1
+    )
+
     stats = {
         "original_pathways": len(pathways),
         "after_prefilter": len(filtered),
         "after_set_cover": len(reduced),
         "pathways_removed": len(filtered) - len(reduced),
-        "overlap_before": round(overlap_before, 2),
-        "overlap_after": round(overlap_after, 2),
-        "redundancy_reduction_pct": round(
-            (1 - (overlap_after - 1) / max(overlap_before - 1, 1e-9)) * 100, 1
+        "mean_jaccard_before": round(overlap_before, 4),
+        "mean_jaccard_after": round(overlap_after, 4),
+        "mean_jaccard_reduction_pct": round(
+            (overlap_before - overlap_after) / max(overlap_before, 1e-9) * 100, 1
         ),
+        "high_overlap_pairs_before": n_high_before,
+        "high_overlap_pairs_after": n_high_after,
+        "high_overlap_pairs_reduction_pct": high_pair_reduction_pct,
         "genes_before": len(universe_before),
         "genes_after": len(universe_after),
         "gene_coverage_achieved": round(actual_coverage * 100, 1),
         "gene_coverage_target": target_gene_coverage * 100,
     }
+    print(
+        f"Mean Jaccard — before: {overlap_before:.4f}, after: {overlap_after:.4f} "
+        f"(reduction: {stats['mean_jaccard_reduction_pct']}%)\n"
+        f"Pairs with J > {redundancy_threshold:.4f} — before: {n_high_before:,}, after: {n_high_after:,} "
+        f"(reduction: {high_pair_reduction_pct}%)"
+    )
 
-    plot_redundancy_summary(
-        filtered, reduced, stats, target_gene_coverage,
-        save_path=pjoin(PATHWAY_FILTERING_P, f"redundancy_summary_{target_gene_coverage}_coverage.png"),
+    # ---- Cancer co-overlap analysis ----
+    print("Finding non-cancer pathways co-overlapping with cancer pathways...")
+    cancer_overlap_df, jaccard_threshold = find_cancer_overlapping_pathways(
+        reduced, reduced_metadata, consensus_pathways, n_std=1.0,
+    )
+    cancer_overlap_csv = pjoin(PATHWAY_FILTERING_P, "cancer_cooverlapping_pathways.csv")
+    cancer_overlap_df.to_csv(cancer_overlap_csv, index=False)
+    print(f"Saved cancer co-overlapping pathways to {cancer_overlap_csv}")
+
+    gc = target_gene_coverage
+    plot_jaccard_heatmap(
+        filtered, label="Before",
+        save_path=pjoin(PATHWAY_FILTERING_P, f"jaccard_heatmap_before_{gc}_coverage.png"),
+    )
+    plot_jaccard_heatmap(
+        reduced, label="After",
+        save_path=pjoin(PATHWAY_FILTERING_P, f"jaccard_heatmap_after_{gc}_coverage.png"),
+    )
+    plot_redundancy_reduction_bars(
+        filtered, reduced, threshold=redundancy_threshold,
+        save_path=pjoin(PATHWAY_FILTERING_P, f"redundancy_reduction_bars_{gc}_coverage.png"),
+    )
+    plot_redundancy_reduction_histogram(
+        filtered, reduced, threshold=redundancy_threshold,
+        save_path=pjoin(PATHWAY_FILTERING_P, f"redundancy_reduction_histogram_{gc}_coverage.png"),
+    )
+    plot_redundancy_reduction_violin(
+        filtered, reduced, threshold=redundancy_threshold,
+        save_path=pjoin(PATHWAY_FILTERING_P, f"redundancy_reduction_violin_{gc}_coverage.png"),
     )
 
     plot_pathway_sizes(
         pathways, reduced,
-        save_path=pjoin(PATHWAY_FILTERING_P, f"pathway_sizes_{target_gene_coverage}_coverage.png"),
+        save_path=pjoin(PATHWAY_FILTERING_P, f"pathway_sizes_{gc}_coverage.png"),
     )
+    if not cancer_overlap_df.empty:
+        plot_cancer_overlapping_pathways(
+            cancer_overlap_df, jaccard_threshold,
+            save_path=pjoin(PATHWAY_FILTERING_P, "cancer_cooverlapping_pathways.png"),
+        )

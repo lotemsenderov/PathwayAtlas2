@@ -2,7 +2,11 @@ from os.path import join as pjoin
 
 #  CLUSTER CONFIG (MACHINE DEPENDENT)
 # TODO: make a .env file with the BASE_P, and use the dotenv library (needed also for the R script)
-BASE_P = "/cs/labs/dina/ophirmil12/PathwayAtlas2"
+BASE_P = "/cs/labs/dina/lotem.senderov/PathwayAtlas2"
+
+
+INSTITUTIONS = ['tcga']
+
 
 #  PATHS
 DATA_P = pjoin(BASE_P, 'data')                                      # The main data folder
@@ -10,14 +14,14 @@ DATA_P = pjoin(BASE_P, 'data')                                      # The main d
 #           CBIO
 CBIO_RAW_P = pjoin(DATA_P, 'cbio_raw')                              # Raw downloaded data from cBioPortal
 
-CBIO_MUTATION_STUDIES = pjoin(CBIO_RAW_P, 'mutation_studies')       # Raw downloaded mutations studies
-CBIO_PATIENT_CLINICAL_STUDIES_P = pjoin(CBIO_RAW_P, 'patients_clinical_data')
+CBIO_MUTATION_STUDIES = pjoin(CBIO_RAW_P, 'tcga_studies')       # Raw downloaded mutations studies
+CBIO_PATIENT_CLINICAL_STUDIES_P = pjoin(CBIO_RAW_P, 'tcga_clinical_data')
+CBIO_MUTATION_TYPE_COUNTS_P = pjoin(CBIO_RAW_P, 'tcga_mutation_type_counts')  # Per-study counts of all mutation types (unfiltered)
 
 CBIO_P = pjoin(DATA_P, 'cbio')                                      # Processed data from cBioPortal
 
-CBIO_MUTATION_STUDIES_WITH_SEQUENCES_P = pjoin(CBIO_P, 'mutation_studies_with_sequences')  # Studies mutations with added sequences
-CBIO_CANCER_MUTATIONS_P = pjoin(CBIO_P, 'cancer_mutations')         # Merged mutations studies by cancer
-
+CBIO_MUTATION_STUDIES_WITH_SEQUENCES_P = pjoin(CBIO_P, 'tcga_studies_with_sequences')  # Studies mutations with added sequences
+CBIO_CANCER_MUTATIONS_P = pjoin(CBIO_P, 'tcgacancer_mutations')         # Merged mutations studies by cancer
 
 #           KEGG
 KEGG_RAW_P = pjoin(DATA_P, 'kegg_raw')                              # Raw downloaded data from KEGG
@@ -60,6 +64,9 @@ AGE_ANALYSIS_P = pjoin(RESULTS_P, 'age_analysis')
 AGE_ANALYSIS_DISTANCES_P = pjoin(AGE_ANALYSIS_P, 'distances')
 CRITICAL_EDGES_P  = pjoin(RESULTS_P, 'p16_critical_edges')
 UNIPROT_CACHE_P   = pjoin(CRITICAL_EDGES_P, 'uniprot_cache.pickle')
+HIST_SPLIT_DISTANCES_P = pjoin(RESULTS_P, 'hist_split_distances')     # The calculated distances for the histological subtype analysis
+RESULTS_GENE_LEVEL_P = pjoin(RESULTS_P, 'gene_level_results')         # Per-gene bootstrap distances (see p7_bootstrap_genes.py)
+MUTATION_TYPE_RATIOS_P = pjoin(RESULTS_P, 'mutation_type_ratios')     # Per-cancer-type mutation type counts/ratios (see p1_mutation_type_ratios.py)
 #           PLOTS
 PLOTS_P = pjoin(BASE_P, 'plots')                                    # Plots
 KAPLAN_MEIER_P = pjoin(PLOTS_P, 'p13_kaplan_meier')                 # Kaplan-Meier plots
@@ -67,7 +74,13 @@ PATHWAY_FILTERING_P = pjoin(PLOTS_P, 'p6_filter_pathways')
 
 #           FIGURES
 FIGURES_P = pjoin(BASE_P, 'figures')
+FIGURE_1_P = pjoin(FIGURES_P, 'figure_01_overview')
+FIGURE_2_P = pjoin(FIGURES_P, 'figure_02_statistics')
+FIGURE_3_P = pjoin(FIGURES_P, 'figure_03_validation')
+FIGURE_4_P = pjoin(FIGURES_P, 'figure_04_prioritization')
+FIGURE_5_P = pjoin(FIGURES_P, 'figure_05_genes')
 
+HIST_SPLIT_P = pjoin(FIGURE_5_P, 'cancer_subtypes')
 
 
 
@@ -478,7 +491,7 @@ CON_ERR_UFN = "Connection Error in uid_from_name failed to fetch Uniprot IDs for
 #  PROTEIN COVERAGE
 COVERAGE_PERCENTAGE_THRESHOLD = 1    # 1% of the gene is covered
 ABSOLUTE_COUNT_THRESHOLD = 10        # 10 mutations recorded for the gene
-PATHWAY_COVERAGE_THRESHOLD = 40      # 40% of the genes in the pathway are covered (see p6A)
+PATHWAY_COVERAGE_THRESHOLD = 30      # 40% of the genes in the pathway are covered (see p6A) TODO: change back to 0.4 after testing
 
 PATHWAY_JACCARD_SIMILARITY_THRESHOLD = 0.25      # If two pathways have Jaccard similarity of PATHWAY_JACCARD_SIMILARITY_THRESHOLD or higher, we consider them similar
 
@@ -502,25 +515,48 @@ from cycler import cycler
 #     'light-blue': "#B7CADB"
 # }
 
+# COLOR_MAP = {
+#     'pathogenic': "#d62728",        # dark red
+#     'pink': "#ff9896",       
+#     'benign': "#2ca02c",               # dark green
+#     'light-green': "#98df8a",  
+#     'significant': "#4DA1DB",        # dark blue
+#     'light-blue': "#92D1FC",
+#     'teal': "#67BCBF",
+#     'non-significant': "#f59753",  # Orange
+#     'light-orange': "#FED9A6",
+#     'bg': "#FFFFFF",                  # white for background of figures
+#     'yellow': "#f9da47",
+#     'light-yellow': "#f6f6bc",
+#     'brown': "#8c564b",
+#     'light-brown': "#c49c94",
+#     'purple': "#9D80BD",
+#     'light-purple': "#BEBADA",  
+#     'grey': "#999999",
+#     'light-grey': "#d9d9d9",
+# }
+
 COLOR_MAP = {
-    'pathogenic': "#CB7673",        # Mauve
-    'benign': "#447D68",            # Green
-    'significant': "#7B5EA7",       # purple
-    'non-significant': "#D97A2B",   # Orange
-    'bg': "#FFFFFF",                # white for background of figures
-    'dark-blue': "#2E5F8A",         # pdb structure
-    'teal': "#2AAFB5",              # af3
-    'pink': "#F3B8BA",
-    'dark-red': "#67383E",
-    'light-green': "#A5AE77",
-    'red': "#9F403A",
-    'grey': "#787A91",              # non-interface
-    'light-blue': "#B7CADB",
-    'yellow': "#E8C84A",
-    'interface': '#e84fbd'             # interface
+    'pathogenic': "#d62728",        # dark red
+    'pink': "#ff9896",       
+    'benign': "#2ca02c",               # dark green
+    'light-green': "#98df8a",  
+    'significant': "#4DA1DB",        # dark blue
+    'light-blue': "#92D1FC",
+    'teal': "#67BCBF",
+    'non-significant': "#f59753",  # Orange
+    'light-orange': "#FED9A6",
+    'bg': "#FFFFFF",                  # white for background of figures
+    'yellow': "#f9da47",
+    'light-yellow': "#f6f6bc",
+    'brown': "#8c564b",
+    'light-brown': "#c49c94",
+    'purple': "#9D80BD",
+    'light-purple': "#BEBADA",  
+    'grey': "#999999",
+    'light-grey': "#d9d9d9",
 }
 
-AXIS_FONT_SIZE = 12
 
 def set_paper_palette():
     plt.rcParams['axes.prop_cycle'] = cycler(color=list(COLOR_MAP.values()))

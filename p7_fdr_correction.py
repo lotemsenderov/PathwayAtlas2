@@ -161,12 +161,13 @@ if __name__ == '__main__':
         print(f"    ERROR: {cancer_results_file} not found.")
 
     cancer_results_df = pd.read_csv(cancer_results_file)
-    perform_fdr_correction(cancer_results_df, cancer_results_file)
+    perform_fdr_correction(cancer_results_df, cancer_results_file, recalc=True)
+    find_differences_in_significance(cancer_results_df, pd.read_csv(cancer_results_file))
 
-    cancer_type = os.path.basename(cancer_results_file).replace('.csv', '')  # get cancer type from file name
-    output_path = pjoin(FILTERED_RESULTS_DISTANCES_P, f"{cancer_type}.csv")
-    perform_fdr_correction_filtered_pathways(cancer_results_file, output_path)
+    # cancer_type = os.path.basename(cancer_results_file).replace('.csv', '')  # get cancer type from file name
+    # output_path = pjoin(FILTERED_RESULTS_DISTANCES_P, f"{cancer_type}.csv")
+    # perform_fdr_correction_filtered_pathways(cancer_results_file, output_path, recalc=True)
 
-    filtered_cancer_results_df = pd.read_csv(output_path)
+    # filtered_cancer_results_df = pd.read_csv(output_path)
 
-    find_differences_in_significance(cancer_results_df, filtered_cancer_results_df)
+    # find_differences_in_significance(cancer_results_df, filtered_cancer_results_df)
