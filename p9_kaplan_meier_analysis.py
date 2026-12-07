@@ -115,7 +115,7 @@ def plot_km_curve(cancer_type: str, pathway: str, results_df: pd.DataFrame):
     kmf.fit(low_group['OS_MONTHS'], event_observed=low_group['OS_STATUS'], label=f'Low burden (n={len(low_group)})')
     kmf.plot_survival_function(ax=ax, ci_show=True)
 
-    ax.set_title(f'{cancer_type} — {pathway}\nq = {q_val:.3e}')
+    ax.set_title(f'{cancer_type} — {pathway}\nFDR(p-value) = {q_val:.3e}')
     ax.set_xlabel('Time (months)')
     ax.set_ylabel('Survival probability')
     ax.legend()

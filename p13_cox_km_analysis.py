@@ -476,8 +476,8 @@ def plot_km_curve(result_row: pd.Series, cancer_type: str, scoring_type: str, is
 
 
     stats_text = (
-        f"High vs. Wildtype: Hazard ratio = {hr_high_vs_wt:.2f}, P={q_hvw:.2e}\n"
-        f"High vs. Low: Hazard ratio = {hr_high_vs_low:.2f}, P={q_hvl:.2e}"
+        f"High vs. Wildtype: Hazard ratio = {hr_high_vs_wt:.2f}, FDR(p-value) = {q_hvw:.2e}\n"
+        f"High vs. Low: Hazard ratio = {hr_high_vs_low:.2f}, FDR(p-value) = {q_hvl:.2e}"
     )
     ax.text(
         0.02, 0.02, stats_text,
@@ -604,7 +604,7 @@ def plot_km_curve_high_vs_wt(result_row: pd.Series, cancer_type: str, scoring_ty
     ax.set_ylim(0, 1.05)
 
     stats_text = (
-        f"HR = {hr_high_vs_wt:.2f}\nP = {q_hvw:.2e}"
+        f"HR = {hr_high_vs_wt:.2f}\nFDR(p-value) = {q_hvw:.2e}"
     )
     ax.text(
         0.02, 0.02, stats_text,
