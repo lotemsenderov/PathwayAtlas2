@@ -2,7 +2,7 @@ from os.path import join as pjoin
 
 #  CLUSTER CONFIG (MACHINE DEPENDENT)
 # TODO: make a .env file with the BASE_P, and use the dotenv library (needed also for the R script)
-BASE_P = "/cs/labs/dina/lotem.senderov/PathwayAtlas2"
+BASE_P = "/cs/labs/dina/lotem.senderov/camel"
 
 
 INSTITUTIONS = ['tcga']
@@ -11,6 +11,7 @@ INSTITUTIONS = ['tcga']
 #  PATHS
 DATA_P = pjoin(BASE_P, 'data')                                      # The main data folder
 
+EXPRESSION = pjoin(DATA_P, 'expression')                                  # The expression data folder
 #           CBIO
 CBIO_RAW_P = pjoin(DATA_P, 'cbio_raw')                              # Raw downloaded data from cBioPortal
 
@@ -21,7 +22,7 @@ CBIO_MUTATION_TYPE_COUNTS_P = pjoin(CBIO_RAW_P, 'tcga_mutation_type_counts')  # 
 CBIO_P = pjoin(DATA_P, 'cbio')                                      # Processed data from cBioPortal
 
 CBIO_MUTATION_STUDIES_WITH_SEQUENCES_P = pjoin(CBIO_P, 'tcga_studies_with_sequences')  # Studies mutations with added sequences
-CBIO_CANCER_MUTATIONS_P = pjoin(CBIO_P, 'tcgacancer_mutations')         # Merged mutations studies by cancer
+CBIO_CANCER_MUTATIONS_P = pjoin(CBIO_P, 'tcga_cancer_mutations')         # Merged mutations studies by cancer
 
 #           KEGG
 KEGG_RAW_P = pjoin(DATA_P, 'kegg_raw')                              # Raw downloaded data from KEGG
@@ -73,14 +74,11 @@ KAPLAN_MEIER_P = pjoin(PLOTS_P, 'p13_kaplan_meier')                 # Kaplan-Mei
 PATHWAY_FILTERING_P = pjoin(PLOTS_P, 'p6_filter_pathways')
 
 #           FIGURES
-FIGURES_P = pjoin(BASE_P, 'figures')
-FIGURE_1_P = pjoin(FIGURES_P, 'figure_01_overview')
-FIGURE_2_P = pjoin(FIGURES_P, 'figure_02_statistics')
-FIGURE_3_P = pjoin(FIGURES_P, 'figure_03_validation')
-FIGURE_4_P = pjoin(FIGURES_P, 'figure_04_prioritization')
-FIGURE_5_P = pjoin(FIGURES_P, 'figure_05_genes')
 
-HIST_SPLIT_P = pjoin(FIGURE_5_P, 'cancer_subtypes')
+GENE_LEVEL = pjoin(BASE_P, 'gene_level')
+PAIR_LEVEL = pjoin(BASE_P, 'pair_level')
+PATHWAY_LEVEL = pjoin(BASE_P, 'pathway_level')
+
 
 
 
@@ -502,39 +500,6 @@ PATHWAY_JACCARD_SIMILARITY_THRESHOLD = 0.25      # If two pathways have Jaccard 
 import matplotlib.pyplot as plt
 from cycler import cycler
 
-# COLOR_MAP = {
-#     'pathogenic': "#CB7673",      # Mauve
-#     'benign': "#447D68",          # Green
-#     'non-significant': "#EC9D58",  # Orange
-#     'dark-blue': "#5b7d87",
-#     'pink': "#F3B8BA",
-#     'dark-red': "#67383E",
-#     'light-green': "#A5AE77",
-#     'red': "#9F403A",
-#     'grey': "#787A91",
-#     'light-blue': "#B7CADB"
-# }
-
-# COLOR_MAP = {
-#     'pathogenic': "#d62728",        # dark red
-#     'pink': "#ff9896",       
-#     'benign': "#2ca02c",               # dark green
-#     'light-green': "#98df8a",  
-#     'significant': "#4DA1DB",        # dark blue
-#     'light-blue': "#92D1FC",
-#     'teal': "#67BCBF",
-#     'non-significant': "#f59753",  # Orange
-#     'light-orange': "#FED9A6",
-#     'bg': "#FFFFFF",                  # white for background of figures
-#     'yellow': "#f9da47",
-#     'light-yellow': "#f6f6bc",
-#     'brown': "#8c564b",
-#     'light-brown': "#c49c94",
-#     'purple': "#9D80BD",
-#     'light-purple': "#BEBADA",  
-#     'grey': "#999999",
-#     'light-grey': "#d9d9d9",
-# }
 
 COLOR_MAP = {
     'pathogenic': "#d62728",        # dark red
@@ -560,3 +525,26 @@ COLOR_MAP = {
 
 def set_paper_palette():
     plt.rcParams['axes.prop_cycle'] = cycler(color=list(COLOR_MAP.values()))
+
+
+
+#       MSK
+OUTSIDE_MSK = "Outside MSK list"
+UNCLASSIFIED = "Unclassified"
+MSK_TYPES = {
+    "ONCOGENE": "Oncogene",
+    "TSG": "Tumor suppressor",
+    "ONCOGENE_AND_TSG": "Oncogene and tumor suppressor",
+    "INSUFFICIENT_EVIDENCE": UNCLASSIFIED,
+    "NEITHER": "Neither",
+}
+ONCOGENE = MSK_TYPES["ONCOGENE"]
+TUMOR_SUPPRESSOR = MSK_TYPES["TSG"]
+DUAL_ROLE = MSK_TYPES["ONCOGENE_AND_TSG"]
+NEITHER = MSK_TYPES["NEITHER"]
+CANCER_GENE_ROLES = (ONCOGENE, TUMOR_SUPPRESSOR)
+MSK_TYPE_ORDER = tuple(MSK_TYPES.values())
+
+from matplotlib import colormaps
+SET2 = colormaps["Set2"].colors
+OUTSIDE_MSK_COLOR = SET2[-1]

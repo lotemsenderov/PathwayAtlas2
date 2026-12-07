@@ -223,7 +223,7 @@ def plot_subtype_heatmaps(split_type, save_path=None):
     fig.colorbar(sm, ax=axes.ravel().tolist(), location="right", label="delta means", shrink=0.6, pad=0.03, fraction=0.03)
 
     fig.suptitle(
-        f"Significant pathway hits (q < {SIG_Q_THRESHOLD}): general cohort vs. histological subtypes\n"
+        f"Significant pathway hits (FDR(p-value) < {SIG_Q_THRESHOLD}): general cohort vs. histological subtypes\n"
         "Color = delta means |   Label = coverage %",
         fontsize=13, fontweight="bold", y=1.02,
     )

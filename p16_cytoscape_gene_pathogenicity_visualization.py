@@ -392,7 +392,7 @@ def plot_pathway(
         short_name = pathway_name.split(" - Homo")[0]
         ax.set_title(
             f"{pathway_id} · {short_name}\n"
-            f"{len(sig_nodes)} / {n_nodes} genes FDR-significant ({cancer_type})",
+            f"{len(sig_nodes)} / {n_nodes} genes with FDR(p-value) < {q_threshold:g} ({cancer_type})",
             fontsize=16, fontweight="bold", pad=16,
         )
 
